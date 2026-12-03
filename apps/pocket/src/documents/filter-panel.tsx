@@ -1,5 +1,6 @@
 import {
-  categoryLabel,
+  CATEGORY_KEYS,
+  categoryName,
   formatDate,
   parseDateInput,
   SENSITIVE_FILTER_VALUES,
@@ -15,10 +16,11 @@ import { Check, X } from 'lucide-react-native';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { matchTypes, rankTypes } from '../capture/types';
+import { matchTypes, rankTypes, withChosen } from '../capture/types';
 import { Button, Field, Text } from '../ui';
+import { categoryIconOf, kindPickOptions } from '../ui/category-icon';
 import { Chip } from '../ui/chip';
-import { ChipLine, PickerSheet } from '../ui/picker';
+import { ChipLine, PickerSheet, type PickOption } from '../ui/picker';
 import { SideSheet } from '../ui/side-sheet';
 import { SheetScroll } from '../ui/keyboard';
 import { sp } from '../ui/space';
@@ -38,6 +40,11 @@ export const statusesFor = (renewing: boolean): StatusValue[] =>
   renewing ? [...STATUSES.slice(0, 3), 'renewing', ...STATUSES.slice(3)] : STATUSES;
 const VISIBILITIES: Visibility[] = ['household', 'adults', 'private'];
 const WHICH: DateWhich[] = ['added', 'issued', 'expires'];
+/** The twelve categories, in their own order, each with its icon (app 0.29.0). */
+const CATEGORY_OPTIONS: PickOption[] = CATEGORY_KEYS.map((c) => {
+  const icon = categoryIconOf(c);
+  return { value: c, label: categoryName(c), ...(icon ? { icon } : {}) };
+});
 /** How many people before "Show all". */
 const PEOPLE_SHOWN = 6;
 
@@ -100,6 +107,7 @@ export function FilterPanel(props: {
   const [toText, setToText] = useState('');
   const [allPeople, setAllPeople] = useState(false);
   const [kindsOpen, setKindsOpen] = useState(false);
+  const [categoriesOpen, setCategoriesOpen] = useState(false);
   const [tagsOpen, setTagsOpen] = useState(false);
   const [n, setN] = useState<number | null>(null);
   const several = props.several;
@@ -149,9 +157,10 @@ export function FilterPanel(props: {
     ...(props.nobody && several ? [{ id: 'none', name: t('filters.nobody') }] : []),
   ];
   const ranked = rankTypes(props.types, []).top;
-  const allKinds = matchTypes(props.types, '')
-    .map((ty) => ({ value: ty.key, label: ty.label, group: categoryLabel(ty.category) }))
-    .sort((a, b) => a.group.localeCompare(b.group) || a.label.localeCompare(b.label));
+  // Under their categories' headings, in the categories' order (app 0.29.0), as the web's Kind filter.
+  // One hidden or archived but chosen stays in the list, as the web keeps it.
+  const allKinds = kindPickOptions(withChosen(matchTypes(props.types, ''), props.types, draft.kinds));
+  const categories = draft.categories ?? [];
 
   return (
     <SideSheet visible={props.visible} onClose={props.onClose} testID="filters">
@@ -233,6 +242,20 @@ export function FilterPanel(props: {
             moreID="filter-kinds-more"
             expanded={kindsOpen}
             chipID="filter-kind"
+          />
+        </Section>
+
+        {/* Category (app 0.29.0), after Kind as the web's filters have it: several, or one on an older vault. */}
+        <Section title={t('filters.category')} chosen={categories.length}>
+          <ChipLine
+            label={t('filters.category')}
+            options={CATEGORY_OPTIONS}
+            chosen={categories}
+            onToggle={(c) => set({ categories: toggle(categories, c, several) })}
+            onMore={() => setCategoriesOpen(true)}
+            moreID="filter-categories-more"
+            expanded={categoriesOpen}
+            chipID="filter-category"
           />
         </Section>
 
@@ -397,6 +420,20 @@ export function FilterPanel(props: {
         testID="filter-kinds"
         findID="filter-kinds-find"
         optionID="filter-kinds-pick"
+      />
+      <PickerSheet
+        visible={categoriesOpen}
+        title={t('filters.category')}
+        options={CATEGORY_OPTIONS}
+        chosen={categories}
+        multi={several}
+        onDone={(v) => {
+          setCategoriesOpen(false);
+          set({ categories: several ? v : v.slice(0, 1) });
+        }}
+        onClose={() => setCategoriesOpen(false)}
+        testID="filter-categories"
+        optionID="filter-categories-pick"
       />
       <PickerSheet
         visible={tagsOpen}

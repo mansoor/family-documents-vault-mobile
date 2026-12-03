@@ -18,10 +18,12 @@ import { DocumentRow, rowPlace } from '../documents/row';
 import { on } from '../state/events';
 import { useVault } from '../state/vault';
 import { Button, Notice, Text } from '../ui';
+import { CategoryIcon } from '../ui/category-icon';
 import { sp } from '../ui/space';
 import { LoadFailed, loadFailure, Placeholder } from '../ui/states';
 import { useColours, useStyles, type Palette } from '../ui/theme';
-import { dividerGroups, findNode, type DividerGroup } from './model';
+import { dividerGroups, dividerTopic, findNode, stepTopic, topicOfFolder, type DividerGroup } from './model';
+import { CategoryName } from './rows';
 import { issuerGroupsFor, useCabinet } from './use-cabinet';
 
 /** A group's own key in what is open: never one of a divider's. */
@@ -73,6 +75,8 @@ export function FolderScreen() {
   const { gate, read } = useCabinet();
   const found = read?.arranged ? findNode(read.arranged.cabinets, id) : null;
   const folder = found?.kind === 'folder' ? found : null;
+  // The category it stands for, where folders are the Topic level (app 0.29.0): its icon before its name.
+  const topic = folder ? topicOfFolder(read?.arranged?.by ?? null, folder.cabinet, folder.folder) : null;
   // Before dividers (dev.42), the folder's question is what is asked: asked again when it changes.
   const question = useMemo(() => {
     const f = !gate.dividers && read?.arranged ? findNode(read.arranged.cabinets, id) : null;
@@ -313,6 +317,8 @@ export function FolderScreen() {
           ) : (
             <ChevronRight color={colours.ink} size={16} accessibilityElementsHidden importantForAccessibility="no" />
           )}
+          {/* A topic's divider: its category's icon before its name (app 0.29.0). */}
+          <CategoryIcon category={dividerTopic(d, nested)} color={colours.ink} size={15} />
           <Text variant="secondary" weight={nested ? '600' : '700'} style={styles.flex}>
             {label}
           </Text>
@@ -337,7 +343,7 @@ export function FolderScreen() {
       <Text variant="secondary" tone="soft" testID="folder-path">
         {`${folder.cabinet.name} › ${folder.drawer.name}`}
       </Text>
-      <Text variant="hero" role="header">{folder.folder.name}</Text>
+      <CategoryName category={topic} name={folder.folder.name} variant="hero" />
       {names && (!asksIssuer || issuerName) ? (
         <Text variant="secondary" tone="soft" testID="folder-question">
           {folderQuestionWords(folder.folder.filter, { ...names, ...(issuerName ? { issuer: issuerName } : {}) })}
@@ -439,6 +445,7 @@ export function FolderScreen() {
                       ) : (
                         <ChevronRight color={colours.ink} size={16} accessibilityElementsHidden importantForAccessibility="no" />
                       )}
+                      <CategoryIcon category={stepTopic(g.key)} color={colours.ink} size={15} />
                       <Text variant="secondary" weight="700" style={styles.flex}>
                         {g.name}
                       </Text>

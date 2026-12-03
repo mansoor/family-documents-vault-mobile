@@ -4,6 +4,7 @@ import { ChevronRight } from 'lucide-react-native';
 import { Pressable, StyleSheet, View } from 'react-native';
 import type { RowPlace } from '../documents/row';
 import { Text } from '../ui';
+import { CategoryIcon } from '../ui/category-icon';
 import { ROW } from '../ui/scale';
 import { sp } from '../ui/space';
 import { useColours, useStyles, type Palette } from '../ui/theme';
@@ -20,6 +21,8 @@ export function NodeRow(props: {
   /** What a screen reader says for its name, where the name shown is not the words for it. */
   spoken?: string;
   line?: string | null;
+  /** The category it stands for, where it is the Topic level (app 0.29.0): its icon before its name. */
+  category?: string | null;
   place: RowPlace;
   onPress: () => void;
 }) {
@@ -38,7 +41,11 @@ export function NodeRow(props: {
         <Icon color={colours.accent} size={18} accessibilityElementsHidden importantForAccessibility="no" />
       </View>
       <View style={styles.words}>
-        <Text weight="600">{props.name}</Text>
+        {props.category ? (
+          <CategoryName category={props.category} name={props.name} />
+        ) : (
+          <Text weight="600">{props.name}</Text>
+        )}
         {props.line ? (
           <Text variant="secondary" tone="soft">
             {props.line}
@@ -47,6 +54,26 @@ export function NodeRow(props: {
       </View>
       <ChevronRight color={colours.inkSoft} size={18} accessibilityElementsHidden importantForAccessibility="no" />
     </Pressable>
+  );
+}
+
+/** A name with its category's icon before it (app 0.29.0); the icon is decorative, and none for an unknown one. */
+export function CategoryName(props: { category: string | null; name: string; variant?: 'hero' | 'secondary' }) {
+  const colours = useColours();
+  const styles = useStyles(makeStyles);
+  return (
+    <View style={styles.named}>
+      <CategoryIcon category={props.category} color={colours.ink} size={props.variant === 'hero' ? 22 : 16} />
+      {props.variant === 'hero' ? (
+        <Text variant="hero" role="header" style={styles.namedWords}>
+          {props.name}
+        </Text>
+      ) : (
+        <Text variant={props.variant ?? 'body'} weight={props.variant === 'secondary' ? '700' : '600'} style={styles.namedWords}>
+          {props.name}
+        </Text>
+      )}
+    </View>
   );
 }
 
@@ -72,6 +99,8 @@ const makeStyles = (colours: Palette) =>
       justifyContent: 'center',
     },
     words: { flex: 1, gap: sp(4) },
+    named: { flexDirection: 'row', alignItems: 'center', gap: sp(6) },
+    namedWords: { flexShrink: 1 },
     // One card for the list, as a list of documents is (R1).
     only: {},
     first: { borderBottomWidth: 0, borderBottomLeftRadius: 0, borderBottomRightRadius: 0 },

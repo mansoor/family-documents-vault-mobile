@@ -23,6 +23,11 @@ import { addDays, type DocumentListParams, type SensitiveFilter, type StatusValu
  * it with a column sort only, so Recent asks for the newest first by the
  * date a paper is about, as a cabinet's folder does. The search does not
  * narrow by it, and the list says so.
+ *
+ * Categories (app 0.29.0), as the web's Documents table has them: several
+ * where the vault takes several of each (`document_filters`), comma-separated
+ * as the rest; one on an older vault, which always took one. The search too.
+ * And a sort by category's name, where the vault has it (`category_sort`).
  */
 
 export type DateWhich = 'added' | 'issued' | 'expires';
@@ -50,6 +55,8 @@ export interface Filters {
   people: string[];
   /** Kinds, by key. */
   kinds: string[];
+  /** Categories, by key (app 0.29.0); absent, none chosen. */
+  categories?: string[];
   statuses: StatusValue[];
   visibilities: Visibility[];
   /** Tags, any of them, whatever their case (`tag_filters`). */
@@ -70,6 +77,7 @@ export const NO_FILTERS: Filters = {
   visibilities: [],
   tags: [],
   sensitive: [],
+  categories: [],
   date: null,
 };
 
@@ -130,6 +138,7 @@ export function countOn(f: Filters): number {
   return (
     (f.people.length > 0 ? 1 : 0) +
     (f.kinds.length > 0 ? 1 : 0) +
+    ((f.categories ?? []).length > 0 ? 1 : 0) +
     (f.statuses.length > 0 ? 1 : 0) +
     (f.visibilities.length > 0 ? 1 : 0) +
     (f.tags.length > 0 ? 1 : 0) +
@@ -146,6 +155,26 @@ export function toggle<T>(chosen: readonly T[], value: T, several: boolean): T[]
   return several ? [...chosen, value] : [value];
 }
 
+/**
+ * What applies on a vault that takes one of each (no `document_filters`):
+ * the first person, kind, category, status and who-can-see — what the vault
+ * is asked — so a chip never says more than that. Tags and Sensitive go as
+ * they did. The same object where nothing is cut.
+ */
+export function oneEach(f: Filters): Filters {
+  const cats = f.categories ?? [];
+  const many = [f.people, f.kinds, cats, f.statuses, f.visibilities].some((v) => v.length > 1);
+  if (!many) return f;
+  return {
+    ...f,
+    people: f.people.slice(0, 1),
+    kinds: f.kinds.slice(0, 1),
+    categories: cats.slice(0, 1),
+    statuses: f.statuses.slice(0, 1),
+    visibilities: f.visibilities.slice(0, 1),
+  };
+}
+
 /** One filter's values as the vault takes them: comma-separated, or the first on an older vault. */
 const asked = (values: readonly string[], several: boolean): string | undefined =>
   values.length === 0 ? undefined : several ? values.join(',') : values[0];
@@ -159,7 +188,8 @@ function days(f: Filters): Record<string, string> {
   };
 }
 
-export type Sort = 'recent' | 'title' | 'expires';
+/** `category` only where the vault sorts by it (`category_sort`, a column sort). */
+export type Sort = 'recent' | 'title' | 'expires' | 'category';
 
 /**
  * The list's query: the sort as each vault takes it (the Documents table's
@@ -172,6 +202,7 @@ export function listQuery(
 ): DocumentListParams {
   const people = asked(f.people, opts.several);
   const kinds = asked(f.kinds, opts.several);
+  const categories = asked(f.categories ?? [], opts.several);
   const statuses = asked(f.statuses, opts.several);
   const visibilities = asked(f.visibilities, opts.several);
   // A folder goes with a column sort only: Recent is then the newest first by the date it is about.
@@ -183,10 +214,13 @@ export function listQuery(
         : { sort: 'recent' }
       : opts.table
         ? { sort: opts.sort, direction: 'asc' }
-        : { sort: opts.sort === 'title' ? 'alpha' : 'expiring' }),
+        : opts.sort === 'category'
+          ? { sort: 'recent' }
+          : { sort: opts.sort === 'title' ? 'alpha' : 'expiring' }),
     ...(folder ? { source_folder: folder } : {}),
     ...(people ? { member_id: people } : {}),
     ...(kinds ? { type_key: kinds } : {}),
+    ...(categories ? { category: categories } : {}),
     // Several statuses or people go as one comma-separated value: the type says one.
     ...(statuses ? { status: statuses as StatusValue } : {}),
     ...(visibilities ? { visibility: visibilities as Visibility } : {}),
@@ -198,8 +232,8 @@ export function listQuery(
 
 /**
  * Search's query: on a vault with V1, every filter; on an older one, the
- * one person, and the kind's category for its kind — the nearest an older
- * search narrows by.
+ * one person, and the category chosen, else the kind's category for its
+ * kind — the nearest an older search narrows by.
  */
 export function searchQuery(
   f: Filters,
@@ -211,6 +245,7 @@ export function searchQuery(
     if (people) out.member_id = people;
     for (const [name, values] of [
       ['type_key', f.kinds],
+      ['category', f.categories ?? []],
       ['status', f.statuses],
       ['visibility', f.visibilities],
     ] as const) {
@@ -222,7 +257,7 @@ export function searchQuery(
   const out: Record<string, string> = {};
   const person = f.people.find((p) => p !== 'none');
   if (person) out.member_id = person;
-  const category = f.kinds[0] ? opts.categoryOf(f.kinds[0]) : null;
+  const category = (f.categories ?? [])[0] ?? (f.kinds[0] ? opts.categoryOf(f.kinds[0]) : null);
   if (category) out.category = category;
   return out;
 }

@@ -1,7 +1,6 @@
 import type { Api } from '@fdv/client';
 import {
   can,
-  categoryLabel,
   CHECKLIST_COUNT_MAX,
   CHECKLIST_ITEMS_MAX,
   CHECKLIST_LINES_MAX,
@@ -30,6 +29,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, StyleSheet, Switch, View } from 'react-native';
 import { useBeginCapture } from '../capture/add-button';
+import { withChosen } from '../capture/types';
 import { wordsFor } from '../errors/words';
 import { useCapture } from '../state/capture';
 import { familyZoneNow } from '../state/family-time';
@@ -38,6 +38,7 @@ import { Button, Field, Notice, Text } from '../ui';
 import { EditorFrame } from '../ui/editor-frame';
 import { feel } from '../ui/feel';
 import { MenuRow } from '../ui/menu-row';
+import { kindPickOptions } from '../ui/category-icon';
 import { PickerSheet, type PickOption } from '../ui/picker';
 import { Sheet } from '../ui/sheet';
 import { sp } from '../ui/space';
@@ -288,9 +289,9 @@ export function ChecklistScreen(props: { id: string }) {
       ? picking.what === 'kind'
         ? {
             title: t('checklist.kind'),
-            options: kinds
-              .map((k) => ({ value: k.key, label: k.label, group: categoryLabel(k.category) }))
-              .sort((a, b) => a.group.localeCompare(b.group) || a.label.localeCompare(b.label)),
+            // Under their categories' headings, in the categories' order (app 0.29.0).
+            // A line's kind hidden or archived since stays in the list, as the web keeps it.
+            options: kindPickOptions(withChosen(kinds, loaded.types, [item.type_key])),
             chosen: item.type_key ? [item.type_key] : [],
             find: true,
           }

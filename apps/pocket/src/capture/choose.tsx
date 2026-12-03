@@ -1,9 +1,10 @@
-import { categoryLabel, shortTypeLabel, type DocumentTypeView, type Member } from '@fdv/shared';
+import { shortTypeLabel, type DocumentTypeView, type Member } from '@fdv/shared';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { kindPickOptions } from '../ui/category-icon';
 import { ChipLine, PickerSheet, type PickOption } from '../ui/picker';
 import { HOUSEHOLD } from './draft';
-import { matchTypes, rankTypes } from './types';
+import { matchTypes, rankTypes, withChosen } from './types';
 
 /** "Nobody's", as a value a chip can carry. */
 const NOBODY = '-';
@@ -32,9 +33,9 @@ export function KindChooser(props: {
   if (chosenType && !line.some((o) => o.value === chosenType.key)) {
     line.unshift({ value: chosenType.key, label: chosenType.label, short: shortTypeLabel(chosenType) });
   }
-  const all: PickOption[] = matchTypes(props.types, '')
-    .map((ty) => ({ value: ty.key, label: ty.label, group: categoryLabel(ty.category) }))
-    .sort((a, b) => a.group.localeCompare(b.group) || a.label.localeCompare(b.label));
+  // Under their categories' headings, in the categories' order (app 0.29.0), as the web lists them.
+  // One hidden or archived since it was chosen stays in the list, as the web keeps it.
+  const all: PickOption[] = kindPickOptions(withChosen(matchTypes(props.types, ''), props.types, [props.chosen]));
   const chosen = props.chosen ? [props.chosen] : [];
   return (
     <>

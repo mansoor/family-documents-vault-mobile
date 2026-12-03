@@ -9,7 +9,7 @@ import { useVault } from '../state/vault';
 import { Button, Notice, Text } from '../ui';
 import { sp } from '../ui/space';
 import { LoadFailed, Placeholder } from '../ui/states';
-import { arrangeUrl, cabinetMark } from './model';
+import { arrangeUrl, cabinetMark, topicOfCabinet } from './model';
 import { NodeRow } from './rows';
 import { useCabinet } from './use-cabinet';
 
@@ -125,6 +125,7 @@ export function CabinetBrowse(props: { header: ReactNode }) {
               testID={`cabinet-${c.id}`}
               icon={Archive}
               name={c.name}
+              category={topicOfCabinet(arrangedBy, c)}
               line={lineOf(c)}
               place={rowPlace(i, cabinets.length)}
               onPress={() => router.push({ pathname: '/cabinet/[id]', params: { id: c.id } })}

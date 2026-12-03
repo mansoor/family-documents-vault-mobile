@@ -1,4 +1,5 @@
 import {
+  categoryLabel,
   documentName,
   formatDate,
   NOTE_KIND,
@@ -32,6 +33,11 @@ export interface DocumentWords {
   whose: string | null;
   /** Whose · what kind · who can see it, on one line. */
   subline: string;
+  /**
+   * Its category, the first of its facts, just above its kind (app 0.29.0, as the web's page):
+   * its key for its icon (none for no category) and its name; none for a note.
+   */
+  category: { key: string | null; label: string } | null;
   /** Its dates and its kind's own details, under the kind's own names. */
   facts: [string, string][];
   /** Sensitive, all said (0.9.0-dev.34, AIR2): the vault's answer, else the one rule. */
@@ -85,7 +91,9 @@ export function documentWords(
     caps?.features.sensitive_documents === true && (shown.sensitive_effective ?? sensitiveOf(shown, type));
   // Where the original is: the household's, as its page says it; the vault leaves it out for anybody else.
   const place = caps?.features.original_place === true && !note && !caregiver ? whereKeptWords(shown) : null;
-  return { name: documentName(shown, t('document.untitled')), type, whose, subline, facts, sensitive, place };
+  // Its category, by the twelve's own names only (`categoryLabel`): never looked up by the value as it is.
+  const category = note ? null : { key: shown.category ?? null, label: categoryLabel(shown.category ?? null) };
+  return { name: documentName(shown, t('document.untitled')), type, whose, subline, category, facts, sensitive, place };
 }
 
 /**
@@ -129,6 +137,7 @@ export function printable(
     name: words.name,
     subline: words.subline || null,
     sheet: {
+      category: words.category?.label ?? null,
       kind: note ? null : (words.type?.label ?? null),
       whose: words.whose,
       status: shown.status,

@@ -6,6 +6,37 @@ app's own, tagged `vX.Y.Z` in this repository.
 
 ## [Unreleased]
 
+## [0.29.0] — Categories in sight
+
+Re-pinned to the vault's **v0.9.0-dev.106**, which puts each document's
+category in sight as the web now does: an icon for each of the twelve, a
+document's category just above its kind, and every list of kinds under its
+categories' headings. The Category filter asks what every vault already
+answers; the sort by category is offered only where the vault has it
+(`features.category_sort`). The phone's minimum vault stays 0.4.10.
+
+### Added
+- **Category among Documents' filters**, after Kind: the twelve in their
+  own order, Identity first and Other last, each with its icon; several at
+  once where the vault takes several of each, one on an older vault. Said
+  as a chip under the search box, with the first one's icon, and taken off
+  with its ✕. The search is narrowed by them too.
+- **Sort by Category, A to Z**, where the vault sorts by it.
+- **A document's category, the first of its facts** on its page, with its
+  icon, under the line that names its kind. Print from a ⋯ lists Category
+  just above Kind, as the web's page and print do.
+- **Icons beside category names** in My cabinet, where a cabinet, drawer,
+  folder or divider stands for a category (the Topic level), and in the
+  Category filter's choices. Decorative: a screen reader says the name only,
+  and a category this app does not know is named with no icon.
+
+### Changed
+- **Kinds under their categories' headings**, in the categories' own order
+  (Identity first, Other last), each heading with its icon, A to Z within
+  each: in the capture card and Edit details, the Documents filters' Kind,
+  and a checklist's kind. A household's own kinds sit under their own
+  category; a kind of no category under Other.
+
 ## [0.28.0] — Renewal under way
 
 Re-pinned to the vault's **v0.9.0-dev.105**, which lets a paper whose new

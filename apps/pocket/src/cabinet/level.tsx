@@ -10,8 +10,8 @@ import { Notice, Text } from '../ui';
 import { sp } from '../ui/space';
 import { LoadFailed, Placeholder } from '../ui/states';
 import { useStyles, type Palette } from '../ui/theme';
-import { cabinetMark, drawerRows, findNode } from './model';
-import { NodeRow } from './rows';
+import { cabinetMark, drawerRows, findNode, topicOfCabinet, topicOfDrawer, topicOfFolder } from './model';
+import { CategoryName, NodeRow } from './rows';
 import { useCabinet } from './use-cabinet';
 
 /**
@@ -37,9 +37,16 @@ export function CabinetLevel(props: { level: 'cabinet' | 'drawer' }) {
   const [refreshing, setRefreshing] = useState(false);
   const found = read?.arranged ? findNode(read.arranged.cabinets, id) : null;
   const here = found?.kind === props.level ? found : null;
+  // How the layout is arranged: a cabinet, drawer or folder of the Topic level has its category's icon (app 0.29.0).
+  const by = read?.arranged?.by ?? null;
 
   /** A folder, as a row with its count, opening it. */
-  const folderRow = (f: CabinetFolder, i: number, n: number, over?: { name: string; spoken: string }) => {
+  const folderRow = (
+    f: CabinetFolder,
+    i: number,
+    n: number,
+    over?: { name: string; spoken: string; category: string | null },
+  ) => {
     const count = read?.counts[f.id];
     return (
       <NodeRow
@@ -47,6 +54,7 @@ export function CabinetLevel(props: { level: 'cabinet' | 'drawer' }) {
         testID={`folder-${f.id}`}
         icon={Folder}
         name={over?.name ?? f.name}
+        category={over?.category ?? (here ? topicOfFolder(by, here.cabinet, f) : null)}
         {...(over ? { spoken: over.spoken } : {})}
         line={typeof count === 'number' ? t('glance.documentsCount', { count }) : null}
         place={rowPlace(i, n)}
@@ -79,7 +87,7 @@ export function CabinetLevel(props: { level: 'cabinet' | 'drawer' }) {
       const mark = cabinetMark(here.cabinet, read.arranged?.by ?? null, gate);
       return (
         <>
-          <Text variant="hero" role="header">{here.cabinet.name}</Text>
+          <CategoryName category={topicOfCabinet(by, here.cabinet)} name={here.cabinet.name} variant="hero" />
           {mark ? (
             <Text variant="secondary" tone="soft" testID="cabinet-mark">
               {mark === 'own' ? t('cabinet.ownArrangement') : t('cabinet.arrangedByHand')}
@@ -114,6 +122,8 @@ export function CabinetLevel(props: { level: 'cabinet' | 'drawer' }) {
                   folderRow(folder, i, shown.rows.length, {
                     name: `${d.name} › ${folder.name}`,
                     spoken: t('cabinet.folderInDrawer', { folder: folder.name, drawer: d.name }),
+                    // Only one of the two can be the Topic level.
+                    category: topicOfDrawer(by, here.cabinet, d) ?? topicOfFolder(by, here.cabinet, folder),
                   })
                 ) : (
                   <NodeRow
@@ -121,6 +131,7 @@ export function CabinetLevel(props: { level: 'cabinet' | 'drawer' }) {
                     testID={`drawer-${d.id}`}
                     icon={Layers}
                     name={d.name}
+                    category={topicOfDrawer(by, here.cabinet, d)}
                     line={t('cabinet.folders', { count: d.folders.length })}
                     place={rowPlace(i, shown.rows.length)}
                     onPress={() => router.push({ pathname: '/drawer/[id]', params: { id: d.id } })}
@@ -139,7 +150,7 @@ export function CabinetLevel(props: { level: 'cabinet' | 'drawer' }) {
         <Text variant="secondary" tone="soft" testID="drawer-path">
           {here.cabinet.name}
         </Text>
-        <Text variant="hero" role="header">{here.drawer.name}</Text>
+        <CategoryName category={topicOfDrawer(by, here.cabinet, here.drawer)} name={here.drawer.name} variant="hero" />
         {failed ? <LoadFailed words={failed} onRetry={() => void load()} /> : null}
         {folders.length === 0 ? (
           <Text tone="soft" testID="drawer-no-folders">

@@ -3,6 +3,9 @@ import {
   ARRANGE_BY_LEVELS,
   CABINET_LEVELS,
   CABINET_NODE_ID,
+  cabinetLevels,
+  LEVEL_LIMITS,
+  nodeLevels,
   type Cabinet,
   type CabinetDrawer,
   type CabinetFolder,
@@ -113,6 +116,57 @@ export function drawerRows(cabinet: Cabinet, gate: Pick<CabinetGate, 'levels'>):
       folder: gate.levels && drawer.folders.length === 1 ? (drawer.folders[0] ?? null) : null,
     })),
   };
+}
+
+/**
+ * Which level a cabinet's own nodes are (app 0.29.0, as the web marks
+ * them): the cabinet itself (none with two levels: "My cabinet"), its
+ * drawers and its folders. Nothing for a layout by hand, levels this app
+ * doesn't know, or a cabinet not drawn by them.
+ */
+function nodeLevelsOf(
+  arranged: Arranged | null,
+  cabinet: Cabinet,
+): { cabinet?: CabinetLevel | undefined; drawer?: CabinetLevel | undefined; folder?: CabinetLevel | undefined } {
+  if (!Array.isArray(arranged)) return {};
+  const levels = cabinetLevels({ levels: arranged }, cabinet);
+  if (!levels) return {};
+  const nodes = nodeLevels(levels);
+  return nodes.length < LEVEL_LIMITS.nodes
+    ? { drawer: nodes[0], folder: nodes[1] }
+    : { cabinet: nodes[0], drawer: nodes[1], folder: nodes[2] };
+}
+
+/** The one category a folder asks, if it asks exactly one: none for a merged one. */
+function oneCategory(f: CabinetFolder | undefined): string | null {
+  const asked = (f?.filter.category ?? '').split(',').filter((c) => c !== '');
+  return asked.length === 1 ? (asked[0] ?? null) : null;
+}
+
+/**
+ * The category a cabinet, a drawer or a folder stands for, where it is the
+ * Topic level (app 0.29.0): its icon goes before its name. None anywhere else.
+ */
+export function topicOfCabinet(arranged: Arranged | null, c: Cabinet): string | null {
+  return nodeLevelsOf(arranged, c).cabinet === 'topic' ? (c.drawn?.value ?? null) : null;
+}
+export function topicOfDrawer(arranged: Arranged | null, c: Cabinet, d: CabinetDrawer): string | null {
+  if (nodeLevelsOf(arranged, c).drawer !== 'topic') return null;
+  const each = new Set(d.folders.map(oneCategory));
+  return each.size === 1 ? ([...each][0] ?? null) : null;
+}
+export function topicOfFolder(arranged: Arranged | null, c: Cabinet, f: CabinetFolder): string | null {
+  return nodeLevelsOf(arranged, c).folder === 'topic' ? oneCategory(f) : null;
+}
+
+/** A divider's step that is a topic: its category (none for "No topic yet", or any other step). */
+export const stepTopic = (key: string | undefined): string | null =>
+  key?.startsWith('topic:') ? key.slice('topic:'.length) || null : null;
+
+/** A divider's category, where its one step (or, inside a group, its one step after the group's) is a topic. */
+export function dividerTopic(d: FolderDivider, nested: boolean): string | null {
+  const named = nested ? d.path?.slice(1) : d.path;
+  return named?.length === 1 ? stepTopic(named[0]?.key) : null;
 }
 
 /**

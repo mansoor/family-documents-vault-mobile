@@ -74,6 +74,7 @@ import { documentWords, mayPrint as printableHere, printable } from '../print/do
 import { DocumentLinks } from '../sharing/document-links';
 import { TheirLinksOpened } from '../sharing/opens';
 import { ShareSheet } from '../sharing/share-sheet';
+import { CategoryIcon } from '../ui/category-icon';
 import { Chip, ChipRow } from '../ui/chip';
 import { ConfirmSheet } from '../ui/confirm';
 import { IconButton } from '../ui/icon-button';
@@ -407,7 +408,9 @@ export function DocumentDetail(props: { id: string }) {
 
   // Its name, whose it is, its line, its facts and Sensitive: as Print from a ⋯ says them too (app 0.25.0).
   const words = documentWords(shown, { doc, members, types, caps, t });
-  const { name, type, facts, whose, subline, sensitive, place: placeWords } = words;
+  // Its category the first of its facts, with its icon (app 0.29.0), as the web's page; its kind is said
+  // in the line under its name, so not again. None for a note.
+  const { name, type, facts, whose, subline, sensitive, place: placeWords, category } = words;
   const ordered = [...versions].sort((x, y) => y.version_no - x.version_no);
   const first = ordered[ordered.length - 1];
   // A health record kept as it is (0.9.0-dev.51, H5): never drawn, so no picture, no pages and no Show; Save a copy only.
@@ -968,8 +971,21 @@ export function DocumentDetail(props: { id: string }) {
         </Notice>
       ) : null}
 
-      {facts.length > 0 ? (
+      {facts.length > 0 || category ? (
         <View style={[styles.card, styles.grid]} testID="document-facts" accessibilityLabel={t('document.facts')}>
+          {category ? (
+            <View style={[styles.fact, oneColumn ? styles.factWide : null]} testID="document-category">
+              <Text tone="soft" variant="small">
+                {t('document.category')}
+              </Text>
+              <View style={styles.categoryLine}>
+                <CategoryIcon category={category.key} color={colours.ink} />
+                <Text weight="600" style={styles.flexText}>
+                  {category.label}
+                </Text>
+              </View>
+            </View>
+          ) : null}
           {facts.map(([label, value]) => (
             <View key={label} style={[styles.fact, oneColumn ? styles.factWide : null]}>
               <Text tone="soft" variant="small">
@@ -1592,6 +1608,8 @@ const makeStyles = (colours: Palette) =>
     grid: { flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: sp(12), paddingTop: sp(12), paddingBottom: sp(4) },
     fact: { width: '50%', paddingRight: sp(8), paddingBottom: sp(10), gap: 2 },
     factWide: { width: '100%' },
+    categoryLine: { flexDirection: 'row', alignItems: 'center', gap: sp(6) },
+    flexText: { flexShrink: 1 },
     line: { flexDirection: 'row', alignItems: 'center', gap: sp(8), minHeight: 44, paddingHorizontal: sp(12), paddingVertical: sp(6) },
     sep: { height: StyleSheet.hairlineWidth, backgroundColor: colours.border },
     flex: { flex: 1 },
