@@ -1,7 +1,6 @@
 import type { Api } from '@fdv/client';
 import {
   can,
-  categoryLabel,
   CHECKLIST_COUNT_MAX,
   CHECKLIST_ITEMS_MAX,
   CHECKLIST_LINES_MAX,
@@ -38,6 +37,7 @@ import { Button, Field, Notice, Text } from '../ui';
 import { EditorFrame } from '../ui/editor-frame';
 import { feel } from '../ui/feel';
 import { MenuRow } from '../ui/menu-row';
+import { kindPickOptions } from '../ui/category-icon';
 import { PickerSheet, type PickOption } from '../ui/picker';
 import { Sheet } from '../ui/sheet';
 import { sp } from '../ui/space';
@@ -288,9 +288,8 @@ export function ChecklistScreen(props: { id: string }) {
       ? picking.what === 'kind'
         ? {
             title: t('checklist.kind'),
-            options: kinds
-              .map((k) => ({ value: k.key, label: k.label, group: categoryLabel(k.category) }))
-              .sort((a, b) => a.group.localeCompare(b.group) || a.label.localeCompare(b.label)),
+            // Under their categories' headings, in the categories' order (app 0.29.0).
+            options: kindPickOptions(kinds),
             chosen: item.type_key ? [item.type_key] : [],
             find: true,
           }

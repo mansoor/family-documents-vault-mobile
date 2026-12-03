@@ -1,5 +1,5 @@
 import { radii } from '@fdv/shared';
-import { Check, Ellipsis } from 'lucide-react-native';
+import { Check, Ellipsis, type LucideIcon } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
@@ -18,6 +18,10 @@ export interface PickOption {
   group?: string;
   /** A small letter before it on its chip: a person's initial. */
   leading?: string;
+  /** A small icon before its words, decorative: a category's (app 0.29.0). */
+  icon?: LucideIcon | null;
+  /** An icon before its group's heading, decorative: a kind's category's (app 0.29.0). */
+  groupIcon?: LucideIcon | null;
 }
 
 /**
@@ -58,12 +62,12 @@ export function PickerSheet(props: {
   const words = q.toLowerCase().split(/\s+/).filter(Boolean);
   const shown = props.options.filter((o) => words.every((w) => o.label.toLowerCase().includes(w)));
   const groups = useMemo(() => {
-    const out: { name: string; options: PickOption[] }[] = [];
+    const out: { name: string; icon: LucideIcon | null; options: PickOption[] }[] = [];
     for (const o of shown) {
       const name = o.group ?? '';
       const at = out.find((g) => g.name === name);
       if (at) at.options.push(o);
-      else out.push({ name, options: [o] });
+      else out.push({ name, icon: o.groupIcon ?? null, options: [o] });
     }
     return out;
   }, [shown]);
@@ -119,9 +123,14 @@ export function PickerSheet(props: {
         {groups.map((g) => (
           <View key={g.name} accessibilityRole={props.multi ? undefined : 'radiogroup'} accessibilityLabel={g.name || props.title}>
             {g.name ? (
-              <Text variant="small" weight="700" tone="soft" style={styles.group} role="header">
-                {g.name.toUpperCase()}
-              </Text>
+              <View style={styles.groupHead}>
+                {g.icon ? (
+                  <g.icon color={colours.inkSoft} size={14} accessibilityElementsHidden importantForAccessibility="no" />
+                ) : null}
+                <Text variant="small" weight="700" tone="soft" style={styles.groupWords} role="header">
+                  {g.name.toUpperCase()}
+                </Text>
+              </View>
             ) : null}
             {g.options.map((o) => {
               const on = props.multi ? ticked.includes(o.value) : props.chosen.includes(o.value);
@@ -135,6 +144,9 @@ export function PickerSheet(props: {
                   onPress={() => pick(o.value)}
                   style={({ pressed }) => [styles.option, pressed ? styles.pressed : null]}
                 >
+                  {o.icon ? (
+                    <o.icon color={colours.inkSoft} size={18} accessibilityElementsHidden importantForAccessibility="no" />
+                  ) : null}
                   <Text style={styles.flex} weight={on ? '600' : '400'}>
                     {o.label}
                   </Text>
@@ -213,6 +225,7 @@ export function ChipLine(props: {
           key={o.value}
           label={o.short ?? o.label}
           {...(o.leading ? { leading: o.leading } : {})}
+          {...(o.icon ? { icon: o.icon } : {})}
           selected={props.chosen.includes(o.value)}
           disabled={props.disabled === true}
           onPress={() => props.onToggle(o.value)}
@@ -248,7 +261,8 @@ const makeStyles = (colours: Palette) =>
     head: { flexDirection: 'row', alignItems: 'center', gap: sp(8) },
     flex: { flex: 1 },
     scroll: { flexGrow: 0, maxHeight: 420 },
-    group: { paddingTop: sp(12), paddingBottom: sp(4), letterSpacing: 0.5 },
+    groupHead: { flexDirection: 'row', alignItems: 'center', gap: sp(6), paddingTop: sp(12), paddingBottom: sp(4) },
+    groupWords: { flex: 1, letterSpacing: 0.5 },
     option: {
       flexDirection: 'row',
       alignItems: 'center',

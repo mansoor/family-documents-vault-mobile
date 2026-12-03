@@ -33,6 +33,8 @@ interface ReadPages {
 
 /** What the sheet of a document's details says, as its page says it. */
 export interface DetailsSheet {
+  /** Its category's name, just above its kind (app 0.29.0), as its page says them; none for a note. */
+  category?: string | null;
   kind: string | null;
   whose: string | null;
   status: Status;
@@ -50,9 +52,10 @@ export interface DetailsSheet {
 /** The sheet's rows, in the order its page says them. */
 export function detailRows(
   s: DetailsSheet,
-  words: { kind: string; whose: string; status: string; whoCanSee: string; place: string; yes: string },
+  words: { category?: string; kind: string; whose: string; status: string; whoCanSee: string; place: string; yes: string },
 ): [string, string][] {
   return [
+    ...(s.category && words.category ? [[words.category, s.category] as [string, string]] : []),
     ...(s.kind ? [[words.kind, s.kind] as [string, string]] : []),
     ...(s.whose ? [[words.whose, s.whose] as [string, string]] : []),
     [words.status, s.status.label],
@@ -237,6 +240,7 @@ export function PrintDocument(props: {
         details: details
           ? {
               rows: detailRows(sheet, {
+                category: t('print.category'),
                 kind: t('print.kind'),
                 whose: t('print.whose'),
                 status: t('print.status'),

@@ -1,9 +1,10 @@
 import { radii, TAP_MIN } from '@fdv/shared';
+import type { LucideIcon } from 'lucide-react-native';
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from './index';
 import { sp } from './space';
-import { useStyles, type Palette } from './theme';
+import { useColours, useStyles, type Palette } from './theme';
 
 /**
  * One choice among several: a chip that says whether it is chosen — or,
@@ -17,8 +18,12 @@ export function Chip(props: {
   onPress: () => void;
   testID?: string;
   leading?: string;
+  /** A small icon before its words, decorative (a category's, app 0.29.0). */
+  icon?: LucideIcon | null | undefined;
 }) {
   const styles = useStyles(makeStyles);
+  const colours = useColours();
+  const Icon = props.icon ?? null;
   const selected = props.selected === true || props.expanded === true;
   const disabled = props.disabled === true;
   return (
@@ -45,6 +50,14 @@ export function Chip(props: {
             {props.leading}
           </Text>
         </View>
+      ) : null}
+      {Icon ? (
+        <Icon
+          color={selected ? colours.onAccent : colours.inkSoft}
+          size={15}
+          accessibilityElementsHidden
+          importantForAccessibility="no"
+        />
       ) : null}
       <Text weight="600" tone={selected ? 'onAccent' : 'ink'} role="text">
         {props.label}

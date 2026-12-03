@@ -1,5 +1,6 @@
 import { NetworkError } from '@fdv/client';
 import {
+  categoryName,
   formatDate,
   localToday,
   NOTE_KIND,
@@ -12,7 +13,7 @@ import {
   type StatusValue,
 } from '@fdv/shared';
 import { useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
-import { ArrowUpDown, ListChecks, ScanQrCode, Search, SlidersHorizontal, X } from 'lucide-react-native';
+import { ArrowUpDown, ListChecks, ScanQrCode, Search, SlidersHorizontal, X, type LucideIcon } from 'lucide-react-native';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, FlatList, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
@@ -30,6 +31,7 @@ import { on } from '../../state/events';
 import { useFamilyZone } from '../../state/family-time';
 import { useVault } from '../../state/vault';
 import { Button, Field, Notice, Text } from '../../ui';
+import { categoryIconOf } from '../../ui/category-icon';
 import { Chip, ChipRow } from '../../ui/chip';
 import { IconButton } from '../../ui/icon-button';
 import { PickerSheet } from '../../ui/picker';
@@ -76,6 +78,8 @@ export const SEARCH_DEBOUNCE_MS = 250;
 
 const PAGE = 50;
 const SORTS: Sort[] = ['recent', 'title', 'expires'];
+/** With Category (app 0.29.0), where the vault sorts by it (`category_sort`). */
+const sortsFor = (byCategory: boolean): Sort[] => (byCategory ? [...SORTS, 'category'] : SORTS);
 
 type Sealed = { state: 'idle' | 'searching' | 'done'; items: SearchHit[]; searched: number };
 
@@ -200,6 +204,13 @@ function DocumentsList(props: { switcher: ReactNode; searchFirst: boolean }) {
   // The search box and the filters, shown from the title row's magnifier (the owner's ask of 11 Nov 2026).
   const [searchOpen, setSearchOpen] = useState(props.searchFirst);
   const [sort, setSort] = useState<Sort>('recent');
+  // By category only where the vault sorts by it (0.9.0-dev.106): a vault without it is asked for Recent.
+  const byCategory = table && caps?.features.category_sort === true;
+  useEffect(() => {
+    // Back to Recent when the vault no longer sorts by category (another vault, an older one).
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (!byCategory && sort === 'category') setSort('recent');
+  }, [byCategory, sort]);
   const [filters, setFilters] = useState<Filters>(NO_FILTERS);
   const [panel, setPanel] = useState(false);
   const [sorting, setSorting] = useState(false);
@@ -404,11 +415,12 @@ function DocumentsList(props: { switcher: ReactNode; searchFirst: boolean }) {
   const categoryOf = useCallback((kind: string) => types.find((ty) => ty.key === kind)?.category ?? null, [types]);
   const params = useCallback(
     (f: Filters, after: string | null) => ({
-      ...listQuery(f, { sort, table, several, apart }),
+      // Never a sort by category to a vault without it, even for the moment before Recent is put back.
+      ...listQuery(f, { sort: sort === 'category' && !byCategory ? 'recent' : sort, table, several, apart }),
       limit: PAGE,
       ...(after ? { cursor: after } : {}),
     }),
-    [sort, table, several, apart],
+    [sort, byCategory, table, several, apart],
   );
 
   /** The first page, for the choices as they are now. */
@@ -529,10 +541,22 @@ function DocumentsList(props: { switcher: ReactNode; searchFirst: boolean }) {
         ? t('capture.household')
         : (members.find((m) => m.id === id)?.display_name ?? '');
   const kind = (key: string) => types.find((ty) => ty.key === key)?.label ?? key;
+  const categories = filters.categories ?? [];
   const day = (d: string | null) => (d ? formatDate({ date: d, precision: 'day' }) : '…');
-  const chips: { id: string; label: string; clear: Partial<Filters> }[] = [
+  const chips: { id: string; label: string; clear: Partial<Filters>; icon?: LucideIcon | null }[] = [
     ...(filters.people.length > 0 ? [{ id: 'people', label: named(filters.people, person), clear: { people: [] } }] : []),
     ...(filters.kinds.length > 0 ? [{ id: 'kinds', label: named(filters.kinds, kind), clear: { kinds: [] } }] : []),
+    // Its first category's icon before the words (app 0.29.0).
+    ...(categories.length > 0
+      ? [
+          {
+            id: 'categories',
+            label: named(categories, categoryName),
+            clear: { categories: [] },
+            icon: categoryIconOf(categories[0]),
+          },
+        ]
+      : []),
     ...(filters.date
       ? [
           {
@@ -729,6 +753,9 @@ function DocumentsList(props: { switcher: ReactNode; searchFirst: boolean }) {
                     onPress={() => setFilters((f) => ({ ...f, ...c.clear }))}
                     style={({ pressed }) => [styles.chip, pressed ? styles.pressed : null]}
                   >
+                    {c.icon ? (
+                      <c.icon color={colours.accent} size={14} accessibilityElementsHidden importantForAccessibility="no" />
+                    ) : null}
                     <Text variant="secondary" weight="600" tone="accent">
                       {c.label}
                     </Text>
@@ -941,7 +968,7 @@ function DocumentsList(props: { switcher: ReactNode; searchFirst: boolean }) {
       <PickerSheet
         visible={sorting}
         title={t('documents.sortBy')}
-        options={SORTS.map((s) => ({ value: s, label: sortWords(s) }))}
+        options={sortsFor(byCategory).map((s) => ({ value: s, label: sortWords(s) }))}
         chosen={[sort]}
         onDone={([s]) => {
           setSorting(false);
