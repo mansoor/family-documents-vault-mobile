@@ -53,6 +53,20 @@ export function rankTypes(
   return { top, rest: open.filter((t) => !shown.has(t.key)).sort(byLabel) };
 }
 
+/**
+ * The kinds offered, and any chosen that is not (hidden or archived since):
+ * kept where it is chosen so it can be seen and kept, as the web keeps it.
+ * Never a note's kind.
+ */
+export function withChosen<T extends Pick<DocumentTypeView, 'key'>>(
+  shown: readonly T[],
+  all: readonly T[],
+  chosen: readonly (string | null | undefined)[],
+): T[] {
+  const has = new Set(shown.map((t) => t.key));
+  return [...shown, ...all.filter((t) => t.key !== NOTE_KIND && !has.has(t.key) && chosen.includes(t.key))];
+}
+
 /** More…'s search: every word typed, anywhere in the name, of the kinds offered. */
 export function matchTypes(types: readonly DocumentTypeView[], query: string): DocumentTypeView[] {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);

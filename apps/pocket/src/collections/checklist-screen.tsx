@@ -29,6 +29,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, StyleSheet, Switch, View } from 'react-native';
 import { useBeginCapture } from '../capture/add-button';
+import { withChosen } from '../capture/types';
 import { wordsFor } from '../errors/words';
 import { useCapture } from '../state/capture';
 import { familyZoneNow } from '../state/family-time';
@@ -289,7 +290,8 @@ export function ChecklistScreen(props: { id: string }) {
         ? {
             title: t('checklist.kind'),
             // Under their categories' headings, in the categories' order (app 0.29.0).
-            options: kindPickOptions(kinds),
+            // A line's kind hidden or archived since stays in the list, as the web keeps it.
+            options: kindPickOptions(withChosen(kinds, loaded.types, [item.type_key])),
             chosen: item.type_key ? [item.type_key] : [],
             find: true,
           }

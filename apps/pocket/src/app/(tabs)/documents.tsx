@@ -21,7 +21,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { CabinetBrowse } from '../../cabinet/browse';
 import { cabinetGate } from '../../cabinet/model';
 import { useDownload } from '../../documents/download';
-import { countOn, listQuery, NO_FILTERS, searchQuery, type Filters, type Sort } from '../../documents/filter-model';
+import { countOn, listQuery, NO_FILTERS, oneEach, searchQuery, type Filters, type Sort } from '../../documents/filter-model';
 import { FilterPanel, statusesFor } from '../../documents/filter-panel';
 import { DocumentRow, rowPlace } from '../../documents/row';
 import { useCaregiving } from '../../caregivers/caregiving';
@@ -211,7 +211,9 @@ function DocumentsList(props: { switcher: ReactNode; searchFirst: boolean }) {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     if (!byCategory && sort === 'category') setSort('recent');
   }, [byCategory, sort]);
-  const [filters, setFilters] = useState<Filters>(NO_FILTERS);
+  const [chosenFilters, setFilters] = useState<Filters>(NO_FILTERS);
+  // A vault that takes one of each is asked the first of each: what applies, and what its chips say, is that alone.
+  const filters = useMemo(() => (several ? chosenFilters : oneEach(chosenFilters)), [several, chosenFilters]);
   const [panel, setPanel] = useState(false);
   const [sorting, setSorting] = useState(false);
   const [members, setMembers] = useState<Member[]>([]);

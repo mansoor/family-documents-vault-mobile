@@ -1,10 +1,12 @@
-import { CATEGORY_KEYS, CATEGORY_LABELS, type CabinetLayout, type FolderDivider } from '@fdv/shared';
+import { CATEGORY_KEYS, CATEGORY_LABELS, type CabinetLayout, type DocumentTypeView, type FolderDivider } from '@fdv/shared';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react-native';
 import { Scale, Stethoscope } from 'lucide-react-native';
 import DocumentsScreen from '../app/(tabs)/documents';
+import { KindChooser } from '../capture/choose';
+import { withChosen } from '../capture/types';
 import { dividerTopic, stepTopic, topicOfCabinet, topicOfDrawer, topicOfFolder } from '../cabinet/model';
 import { DocumentDetail } from '../documents/detail';
-import { listQuery, NO_FILTERS, searchQuery } from '../documents/filter-model';
+import { listQuery, NO_FILTERS, oneEach, searchQuery } from '../documents/filter-model';
 import { detailRows, type DetailsSheet } from '../print/document-print';
 import { audit } from '../test-support/a11y';
 import { libraryDoc, openSearch, unlocked } from '../test-support/lookup';
@@ -194,6 +196,70 @@ describe('kinds under their categories (app 0.29.0)', () => {
     const order = heads.map((h) => named.indexOf(h));
     expect(order.every((i) => i >= 0)).toBe(true);
     expect(order).toEqual([...order].sort((a, b) => a - b));
+  });
+});
+
+describe('a kind hidden or archived since it was chosen (app 0.29.0)', () => {
+  const kind = (key: string, label: string, category: string, hidden = false) =>
+    ({ key, label, category, hidden }) as DocumentTypeView;
+  const TYPES = [
+    kind('passport', 'Passport', 'identity'),
+    kind('drivers_licence', 'Driving licence', 'identity'),
+    kind('bank_statement', 'Bank statement', 'financial'),
+    kind('utility_bill', 'Utility bill', 'bills'),
+    kind('old_lease', 'Old lease', 'property', true),
+    kind('note', 'Note', 'other'),
+  ];
+
+  it('stays in the list where it is chosen, never a note’s, and nowhere else', () => {
+    const shown = TYPES.slice(0, 1);
+    expect(withChosen(shown, TYPES, ['old_lease']).map((t) => t.key)).toEqual(['passport', 'old_lease']);
+    expect(withChosen(shown, TYPES, [null]).map((t) => t.key)).toEqual(['passport']);
+    expect(withChosen(shown, TYPES, ['note']).map((t) => t.key)).toEqual(['passport']);
+    expect(withChosen(shown, TYPES, ['passport']).map((t) => t.key)).toEqual(['passport']);
+  });
+
+  it('in the ⋯ sheet of the kind chooser, under its own category, chosen', async () => {
+    const t = testVault([ORIGIN]);
+    await unlocked(
+      t,
+      <KindChooser
+        types={TYPES}
+        chosen="old_lease"
+        onChoose={() => undefined}
+        label="What it is"
+        ids={{ more: 'kinds-more', find: 'kinds-find', picker: 'kinds' }}
+      />,
+    );
+    await fireEvent.press(await screen.findByTestId('kinds-more'));
+    const old = await screen.findByTestId('kinds-kind-old_lease');
+    expect(old.props.accessibilityState).toEqual(expect.objectContaining({ checked: true }));
+    expect(screen.getByText('PROPERTY & VEHICLE')).toBeTruthy();
+    expect(screen.queryByTestId('kinds-kind-note')).toBeNull();
+  });
+});
+
+describe('a vault that takes one of each (app 0.29.0)', () => {
+  it('applies the first of each, so a chip never says more than is asked', () => {
+    const f = {
+      ...NO_FILTERS,
+      people: ['a', 'b'],
+      kinds: ['passport', 'will'],
+      categories: ['identity', 'legal'],
+      statuses: ['expired' as const, 'active' as const],
+      visibilities: ['household' as const, 'private' as const],
+      tags: ['x', 'y'],
+    };
+    expect(oneEach(f)).toEqual({
+      ...f,
+      people: ['a'],
+      kinds: ['passport'],
+      categories: ['identity'],
+      statuses: ['expired'],
+      visibilities: ['household'],
+    });
+    const one = { ...NO_FILTERS, kinds: ['passport'] };
+    expect(oneEach(one)).toBe(one);
   });
 });
 

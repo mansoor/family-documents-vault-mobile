@@ -155,6 +155,26 @@ export function toggle<T>(chosen: readonly T[], value: T, several: boolean): T[]
   return several ? [...chosen, value] : [value];
 }
 
+/**
+ * What applies on a vault that takes one of each (no `document_filters`):
+ * the first person, kind, category, status and who-can-see — what the vault
+ * is asked — so a chip never says more than that. Tags and Sensitive go as
+ * they did. The same object where nothing is cut.
+ */
+export function oneEach(f: Filters): Filters {
+  const cats = f.categories ?? [];
+  const many = [f.people, f.kinds, cats, f.statuses, f.visibilities].some((v) => v.length > 1);
+  if (!many) return f;
+  return {
+    ...f,
+    people: f.people.slice(0, 1),
+    kinds: f.kinds.slice(0, 1),
+    categories: cats.slice(0, 1),
+    statuses: f.statuses.slice(0, 1),
+    visibilities: f.visibilities.slice(0, 1),
+  };
+}
+
 /** One filter's values as the vault takes them: comma-separated, or the first on an older vault. */
 const asked = (values: readonly string[], several: boolean): string | undefined =>
   values.length === 0 ? undefined : several ? values.join(',') : values[0];

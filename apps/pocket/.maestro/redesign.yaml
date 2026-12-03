@@ -463,9 +463,17 @@ env:
     id: documents-search
 - tapOn:
     id: documents-filters
+# Category (app 0.29.0) sits above Status: the panel is scrolled to it, as a
+# smaller phone needs. The panel is most of the screen's width, so its
+# middle is the panel's.
 - extendedWaitUntil:
     visible:
+      id: filters-apply
+    timeout: 10000
+- scrollUntilVisible:
+    element:
       id: filter-status-active
+    direction: DOWN
     timeout: 10000
 - waitForAnimationToEnd
 - takeScreenshot: shot-dark-filters
@@ -477,9 +485,15 @@ env:
     timeout: 10000
 - tapOn:
     id: doc-row-.*
+# Its facts, Category first since app 0.29.0, may push Visibility down: scrolled to.
 - extendedWaitUntil:
     visible:
+      id: document-subline
+    timeout: 15000
+- scrollUntilVisible:
+    element:
       id: document-visibility
+    direction: DOWN
     timeout: 15000
 - waitForAnimationToEnd
 - takeScreenshot: shot-dark-document

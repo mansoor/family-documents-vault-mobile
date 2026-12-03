@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { kindPickOptions } from '../ui/category-icon';
 import { ChipLine, PickerSheet, type PickOption } from '../ui/picker';
 import { HOUSEHOLD } from './draft';
-import { matchTypes, rankTypes } from './types';
+import { matchTypes, rankTypes, withChosen } from './types';
 
 /** "Nobody's", as a value a chip can carry. */
 const NOBODY = '-';
@@ -34,7 +34,8 @@ export function KindChooser(props: {
     line.unshift({ value: chosenType.key, label: chosenType.label, short: shortTypeLabel(chosenType) });
   }
   // Under their categories' headings, in the categories' order (app 0.29.0), as the web lists them.
-  const all: PickOption[] = kindPickOptions(matchTypes(props.types, ''));
+  // One hidden or archived since it was chosen stays in the list, as the web keeps it.
+  const all: PickOption[] = kindPickOptions(withChosen(matchTypes(props.types, ''), props.types, [props.chosen]));
   const chosen = props.chosen ? [props.chosen] : [];
   return (
     <>

@@ -16,7 +16,7 @@ import { Check, X } from 'lucide-react-native';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { matchTypes, rankTypes } from '../capture/types';
+import { matchTypes, rankTypes, withChosen } from '../capture/types';
 import { Button, Field, Text } from '../ui';
 import { categoryIconOf, kindPickOptions } from '../ui/category-icon';
 import { Chip } from '../ui/chip';
@@ -158,7 +158,8 @@ export function FilterPanel(props: {
   ];
   const ranked = rankTypes(props.types, []).top;
   // Under their categories' headings, in the categories' order (app 0.29.0), as the web's Kind filter.
-  const allKinds = kindPickOptions(matchTypes(props.types, ''));
+  // One hidden or archived but chosen stays in the list, as the web keeps it.
+  const allKinds = kindPickOptions(withChosen(matchTypes(props.types, ''), props.types, draft.kinds));
   const categories = draft.categories ?? [];
 
   return (
