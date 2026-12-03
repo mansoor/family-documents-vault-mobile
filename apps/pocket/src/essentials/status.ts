@@ -44,7 +44,8 @@ export function keptType(t: DocumentTypeView): StatusType {
  *
  * A document marked no longer needed (a vault of 0.9.0) reads No longer
  * needed whatever its expiry, as the vault says it: never Expired. A copy
- * kept before the phone knew the mark has the vault's status for it.
+ * kept before the phone knew the mark has the vault's status for it. One
+ * whose renewal is under way (0.9.0-dev.105) reads Renewing, likewise.
  */
 export function statusToday(doc: DocumentView, types: readonly StatusType[], today: string): Status | null {
   const type = types.find((x) => x.key === doc.type_key) ?? null;
@@ -58,6 +59,8 @@ export function statusToday(doc: DocumentView, types: readonly StatusType[], tod
       owner_member_id: doc.owner_member_id,
       expires: doc.expires,
       ...(unneeded ? { no_longer_needed: true } : {}),
+      // Its renewal under way (0.9.0-dev.105): Renewing, as the vault says it, never Expired.
+      ...(doc.renewal_under_way?.expected_on ? { renewal_expected: doc.renewal_under_way.expected_on } : {}),
       ...(missing ? { missing } : {}),
     },
     today,

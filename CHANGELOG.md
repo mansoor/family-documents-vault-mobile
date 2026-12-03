@@ -6,6 +6,34 @@ app's own, tagged `vX.Y.Z` in this repository.
 
 ## [Unreleased]
 
+## [0.28.0] — Renewal under way
+
+Re-pinned to the vault's **v0.9.0-dev.105**, which lets a paper whose new
+one has been applied for say Renewing, calmly, instead of Expired or
+Expiring until the new one comes. Everything new is offered only where the
+vault says it has it (`features.renewal_under_way`); on an older vault the
+phone is as it was. The phone's minimum vault stays 0.4.10.
+
+### Added
+- **Renewal under way**, beside a reminder that a paper expires (Needs
+  attention and Home), in a document's ⋯ and on its page, for whoever may
+  change it (a teen, their own). It asks "When do you expect the new one?",
+  three months from today on the family's calendar unless another day is
+  written, and refuses a day gone by or more than two years away before
+  anything is sent. Never offered on a bill, a Will or a note.
+- **Renewing**, wherever a status shows: calm, never in red. Its page says
+  "Renewing, expected by 3 Mar", that nobody is reminded it expires and who
+  marked it, with **Change the day** and **Stop: renewal not under way**
+  (asked first; its reminders come back as they were). The ⋯ offers the
+  stop too once it is under way. Documents' filters offer Renewing. A copy
+  kept on the phone reads Renewing as the vault says it.
+- **"Has the new passport arrived?"** — on the day the new one is
+  expected, Needs attention asks in the kind's own words, with **Add the
+  new one** (its new version, scanned; or its page, for whoever may not add
+  one here), **Still waiting** (asked again a month on) and **Not needed any
+  more** (asked first), in place of Later, Done and Delete. Whoever may not
+  change the paper is given Add the new one only. Home's alert asks it too.
+
 ## [0.27.0] — Getting back in without your second step
 
 Re-pinned to the vault's **v0.9.0-dev.104**, which adds recovery codes and

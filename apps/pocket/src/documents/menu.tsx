@@ -1,16 +1,23 @@
 import { ApiRequestError, NetworkError } from '@fdv/client';
 import {
   can,
+  expectedByWords,
+  localToday,
   NOTE_KIND,
   radii,
+  RENEWAL_STOP_LABEL,
+  RENEWAL_UNDER_WAY_LABEL,
   sharedOutsideWords,
   TAP_MIN,
   type CollectionView,
+  type DocumentTypeView,
   type DocumentView,
   type Role,
 } from '@fdv/shared';
 import { useRouter } from 'expo-router';
 import {
+  CalendarClock,
+  CalendarX,
   Download,
   Ellipsis,
   EllipsisVertical,
@@ -37,10 +44,12 @@ import { useCapture } from '../state/capture';
 import { emit } from '../state/events';
 import { useEssentials } from '../state/essentials';
 import { useLock } from '../state/lock';
+import { useFamilyZone } from '../state/family-time';
 import { useStepUp } from '../state/step-up';
 import { useVault } from '../state/vault';
 import { Button, Notice, Text } from '../ui';
 import { saveVersion, setEssential, showDocument, type ActionDeps } from './actions';
+import { changed, mayChangeDoc, RenewalBody, renewalOfferedHere, renewalOn } from './renewal-under-way';
 import { isStepUpRequired } from './note-confirm';
 import { latestOf } from './online';
 import { warnedAboutCopies } from './save-copy';
@@ -69,6 +78,8 @@ export type RowAction =
   | 'essential'
   | 'collect'
   | 'print'
+  | 'renewal'
+  | 'renewal_stop'
   | 'remove';
 
 /**
@@ -109,6 +120,10 @@ export interface RemoveFrom {
  *    2026), by its page's own rule (`mayPrint`): for anybody else who sees
  *    it, a viewer too; a note once its words are here, or are given after
  *    "Confirm it's you". What was there keeps its place, as on its page.
+ *  - Renewal under way (app 0.28.0, the vault's 0.9.0-dev.105), just
+ *    before Add a new version as on the web, where `renewal` says it is
+ *    offered (`offer`: a paper running out), or under way already (`stop`):
+ *    for whoever may change it.
  */
 export function rowActions(
   who: { role: Role; member_id: string } | null,
@@ -120,7 +135,7 @@ export function rowActions(
         confirm_to_read?: unknown;
       })
     | null,
-  opts: { collections: boolean; renewing: boolean; edit?: boolean },
+  opts: { collections: boolean; renewing: boolean; edit?: boolean; renewal?: 'offer' | 'stop' | null },
 ): RowAction[] {
   const actions: RowAction[] = [];
   if (!who || !doc) return actions;
@@ -136,6 +151,8 @@ export function rowActions(
   if (can(who.role, 'document.share')) actions.push('share');
   if (hasFile) actions.push('save');
   if (changes) {
+    if (mayChange && opts.renewal === 'offer') actions.push('renewal');
+    if (mayChange && opts.renewal === 'stop') actions.push('renewal_stop');
     if (mayChange && can(who.role, 'document.add') && !opts.renewing && !note) actions.push('version');
     if (mayChange && !note) actions.push('essential');
     if (opts.collections && can(who.role, 'collection.manage')) actions.push('collect');
@@ -266,6 +283,8 @@ const ICONS: Record<RowAction, LucideIcon> = {
   essential: Star,
   collect: FolderPlus,
   print: Printer,
+  renewal: CalendarClock,
+  renewal_stop: CalendarX,
   remove: FolderMinus,
 };
 
@@ -317,8 +336,12 @@ function DocumentMenu(props: {
   const [adding, setAdding] = useState(false);
   const [warning, setWarning] = useState(false);
   const [picking, setPicking] = useState(false);
-  // Asked first (R2): taking it out of a collection, or its copies off phones.
-  const [confirming, setConfirming] = useState<'remove' | 'essential' | null>(null);
+  // Asked first (R2): taking it out of a collection, its copies off phones, or a renewal stopped.
+  const [confirming, setConfirming] = useState<'remove' | 'essential' | 'renewal_stop' | null>(null);
+  // Renewal under way (app 0.28.0): its question, asked in this sheet, and its answer on its way.
+  const [marking, setMarking] = useState(false);
+  const [markBusy, setMarkBusy] = useState(false);
+  const zone = useFamilyZone();
   // Print (app 0.25.0): what its page's Print asks, in this sheet.
   const [printing, setPrinting] = useState(false);
   // Print getting it ready (fetching, "Confirm it's you"): Back and a tap outside wait for it.
@@ -370,8 +393,42 @@ function DocumentMenu(props: {
   }, [fetchDoc, offline, caregiver]);
 
   const renewing = capture.queue.some((i) => i.kind === 'version' && i.target === id);
+  // Renewal under way (app 0.28.0): from the vault's own copy, online, and its kind asked for only
+  // for a paper running out that the person may change — as the web's ⋯ asks it.
+  const renewalHere = renewalOn(caps) && fetched && !offline && !!doc && !caregiver;
+  const changesIt = !!doc && mayChangeDoc(who, doc);
+  const mightRenew =
+    renewalHere &&
+    changesIt &&
+    !doc?.renewal_under_way &&
+    !!doc?.expires &&
+    (doc.status.value === 'expired' || doc.status.value === 'expiring_soon');
+  const [types, setTypes] = useState<readonly DocumentTypeView[] | null>(null);
+  useEffect(() => {
+    if (!mightRenew || types !== null) return;
+    let gone = false;
+    withToken((a, token) => a.documentTypes(token)).then(
+      (r) => {
+        if (!gone) setTypes(r.items);
+      },
+      // Not known, not offered: its page still offers it.
+      () => undefined,
+    );
+    return () => {
+      gone = true;
+    };
+  }, [mightRenew, types, withToken]);
+  const kind = doc?.type_key ? types?.find((x) => x.key === doc.type_key) : undefined;
+  const renewal =
+    !renewalHere || !doc
+      ? null
+      : doc.renewal_under_way
+        ? 'stop'
+        : renewalOfferedHere(doc, kind, changesIt)
+          ? 'offer'
+          : null;
   const actions: RowAction[] = [
-    ...rowActions(who, doc, { collections: caps?.features.collections === true, renewing, edit: props.edit }),
+    ...rowActions(who, doc, { collections: caps?.features.collections === true, renewing, edit: props.edit, renewal }),
     ...(props.remove && !isCaregiverPaper(doc) ? (['remove'] as const) : []),
   ];
   const deps: ActionDeps = {
@@ -383,7 +440,7 @@ function DocumentMenu(props: {
     away: lock.away,
   };
   const warn = (text: string) => setSaid({ tone: 'warn', text });
-  const working = busy !== null || adding || confirmingDoc || (printing && preparing);
+  const working = busy !== null || adding || confirmingDoc || (printing && preparing) || markBusy;
   // Back and a tap outside wait, as Done does, for what is on its way.
   const leave = () => {
     if (!working) props.onClose(true);
@@ -476,8 +533,33 @@ function DocumentMenu(props: {
         setSaid(null);
         setConfirming('remove');
         return;
+      case 'renewal':
+        if (offline) return warn(t('document.needsConnection'));
+        setSaid(null);
+        setMarking(true);
+        return;
+      case 'renewal_stop':
+        if (offline) return warn(t('document.needsConnection'));
+        setSaid(null);
+        setConfirming('renewal_stop');
+        return;
     }
   };
+
+  /** "Stop: renewal not under way", once asked: its reminders come back as they were. */
+  const stopRenewal = () =>
+    run('renewal_stop', async () => {
+      try {
+        const saved = await withToken((a, token) => a.stopRenewal(token, id));
+        setConfirming(null);
+        fromVault(saved);
+        changed(id);
+        setSaid({ tone: 'ok', text: t('renewing.stoppedRow', { title }) });
+      } catch (err) {
+        setConfirming(null);
+        warn(err instanceof NetworkError ? t('document.needsConnection') : wordsFor(err, t));
+      }
+    });
 
   const toggleEssential = () => {
     if (!doc) return;
@@ -515,6 +597,10 @@ function DocumentMenu(props: {
         return t('row.collect');
       case 'print':
         return t('print.menu');
+      case 'renewal':
+        return RENEWAL_UNDER_WAY_LABEL;
+      case 'renewal_stop':
+        return RENEWAL_STOP_LABEL;
       case 'remove':
         return t('row.removeFrom');
     }
@@ -572,6 +658,38 @@ function DocumentMenu(props: {
             onCancel={() => setConfirming(null)}
             confirmID="row-sheet-essential-yes"
             cancelID="row-sheet-essential-cancel"
+          />
+        ) : confirming === 'renewal_stop' ? (
+          <ConfirmBody
+            title={t('renewing.stopTitle')}
+            words={t('renewing.stopWords', { title })}
+            icon={CalendarX}
+            confirmLabel={RENEWAL_STOP_LABEL}
+            busy={busy === 'renewal_stop'}
+            onConfirm={() => void stopRenewal()}
+            onCancel={() => setConfirming(null)}
+            confirmID="row-sheet-renewal-stop-yes"
+            cancelID="row-sheet-renewal-stop-cancel"
+          />
+        ) : marking && doc ? (
+          <RenewalBody
+            id={id}
+            title={title}
+            was={null}
+            onBusy={setMarkBusy}
+            onCancel={() => setMarking(false)}
+            onDone={(saved) => {
+              setMarking(false);
+              fromVault(saved);
+              changed(id);
+              const by = saved.renewal_under_way?.expected_on;
+              setSaid({
+                tone: 'ok',
+                text: by
+                  ? t('renewing.marked', { title, by: expectedByWords(by, localToday(zone)) })
+                  : t('renewing.markedSoon', { title }),
+              });
+            }}
           />
         ) : printing ? (
           <PrintFromMenu
