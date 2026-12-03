@@ -58,6 +58,7 @@ import { useStepUp } from '../state/step-up';
 import { wordsFor } from '../errors/words';
 import { feel } from '../ui/feel';
 import { NewVersionSays } from './renewal';
+import { RenewalLine } from './renewal-under-way';
 import { useVault } from '../state/vault';
 import { Button, Field, Notice, StatusLine, Text } from '../ui';
 import { keptIsCurrent, saveVersion, setEssential as changeEssential, showDocument, type ActionDeps } from './actions';
@@ -881,6 +882,20 @@ export function DocumentDetail(props: { id: string }) {
             setReason(shown.no_longer_needed?.reason ?? '');
             setMarkProblem(null);
             setMore('unneeded');
+          }}
+        />
+      ) : null}
+      {/* Renewal under way (app 0.28.0): Renewing, expected by when, a new day and Stop — or, on a
+          paper running out, the action itself. */}
+      {doc && !note ? (
+        <RenewalLine
+          doc={doc}
+          type={type}
+          mayChange={mayChange}
+          offline={offline}
+          onSaved={(saved, said) => {
+            setDoc(saved);
+            setNotice({ tone: 'ok', text: said });
           }}
         />
       ) : null}

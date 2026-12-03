@@ -1,4 +1,4 @@
-import { radii } from '@fdv/shared';
+import { radii, RENEWAL_ADD_NEW_LABEL, type ReminderView } from '@fdv/shared';
 import * as Linking from 'expo-linking';
 import { useRouter } from 'expo-router';
 import { Clock, FileQuestion, Inbox, X } from 'lucide-react-native';
@@ -17,12 +17,28 @@ const SHOWN = 3;
 /** How long Undo stays after an alert is hidden (the owner's ask of 13 Nov 2026); the bell still has it. */
 export const UNDO_SECONDS = 60;
 
+/** One action on an alert's card, as its words and what it does. */
+export interface AlertAction {
+  label: string;
+  onPress: () => void;
+  testID: string;
+  hint?: string;
+  /** What a screen reader says, when the label alone would not say for what. */
+  accessibilityLabel?: string;
+  /** On its way: not pressed again until it has answered. */
+  busy?: boolean;
+}
+
 /**
  * Home's alerts (R4): each a card that says what needs doing and does it —
  * Open, Scan the new one, Name them, Open your Inbox — and a ✕ that hides
  * it on this phone for a day, a week, 30 days or until it changes, with
  * Undo for a minute after, counting down, then gone (the bell still holds it). Three at most; the rest are behind the bell.
  * With none, nothing is said: Home has no "nothing to do".
+ *
+ * A renewal under way (app 0.28.0): `more` adds Renewal under way beside a
+ * reminder that a paper expires, and the expected day's question's Still
+ * waiting and Not needed any more; its Scan the new one is Add the new one.
  */
 export function AlertCards(props: {
   alerts: readonly HomeAlert[];
@@ -31,6 +47,8 @@ export function AlertCards(props: {
   canRenew: (alert: HomeAlert) => boolean;
   onRenew: (documentId: string) => void;
   inboxOrigin: string | null;
+  /** What else a reminder's card offers, after Open and Scan the new one. */
+  more?: (r: ReminderView) => AlertAction[];
 }) {
   const styles = useStyles(cardStyles);
   const { t } = useTranslation();
@@ -92,6 +110,7 @@ export function AlertCards(props: {
           onHide={() => setHiding(a)}
           renew={props.canRenew(a) && a.reminder ? () => props.onRenew(a.reminder?.document_id ?? '') : null}
           inboxOrigin={props.inboxOrigin}
+          more={a.reminder && props.more ? props.more(a.reminder) : []}
         />
       ))}
       {more > 0 ? (
@@ -153,6 +172,7 @@ function AlertCard(props: {
   onHide: () => void;
   renew: (() => void) | null;
   inboxOrigin: string | null;
+  more: AlertAction[];
 }) {
   const styles = useStyles(cardStyles);
   const colours = useColours();
@@ -167,7 +187,7 @@ function AlertCard(props: {
       : a.kind === 'unnamed'
         ? [FileQuestion, t('home.needName', { count: a.count ?? 0 }), t('alerts.unnamedWords'), 'home-unnamed']
         : [Inbox, t('home.inbox', { count: a.count ?? 0 }), t('home.inboxAt', { address }), 'home-inbox'];
-  const actions: { label: string; onPress: () => void; testID: string; hint?: string }[] =
+  const actions: AlertAction[] =
     a.kind === 'reminder' && r
       ? [
           {
@@ -175,7 +195,18 @@ function AlertCard(props: {
             onPress: () => router.push({ pathname: '/document/[id]', params: { id: r.document_id } }),
             testID: `home-alert-open-${r.id}`,
           },
-          ...(props.renew ? [{ label: t('home.renew'), onPress: props.renew, testID: `renew-${r.document_id}`, hint: t('home.renewHint') }] : []),
+          // The expected day's question (0.28.0) says it as the web does: Add the new one.
+          ...(props.renew
+            ? [
+                {
+                  label: r.renewal === true ? RENEWAL_ADD_NEW_LABEL : t('home.renew'),
+                  onPress: props.renew,
+                  testID: `renew-${r.document_id}`,
+                  hint: t('home.renewHint'),
+                },
+              ]
+            : []),
+          ...props.more,
         ]
       : a.kind === 'unnamed'
         ? [
@@ -210,11 +241,13 @@ function AlertCard(props: {
                 key={x.testID}
                 testID={x.testID}
                 accessibilityRole="button"
-                accessibilityLabel={x.label}
+                accessibilityLabel={x.accessibilityLabel ?? x.label}
                 {...(x.hint ? { accessibilityHint: x.hint } : {})}
+                accessibilityState={{ disabled: x.busy === true, busy: x.busy === true }}
+                disabled={x.busy === true}
                 hitSlop={8}
                 onPress={x.onPress}
-                style={({ pressed }) => [styles.action, pressed ? styles.pressed : null]}
+                style={({ pressed }) => [styles.action, x.busy ? styles.disabled : null, pressed ? styles.pressed : null]}
               >
                 <Text variant="secondary" weight="700" tone="accent">
                   {x.label}

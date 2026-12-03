@@ -1,6 +1,15 @@
 import { NetworkError } from '@fdv/client';
 import { wordsFor } from '../errors/words';
-import { addDays, can, localToday, radii, type ReminderView } from '@fdv/shared';
+import {
+  addDays,
+  can,
+  localToday,
+  radii,
+  RENEWAL_ADD_NEW_LABEL,
+  RENEWAL_STILL_WAITING_LABEL,
+  RENEWAL_UNDER_WAY_LABEL,
+  type ReminderView,
+} from '@fdv/shared';
 import { useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -8,6 +17,14 @@ import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-n
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { renewWords } from '../capture/renew-words';
 import { isReview, offersNewScan, reminderHeadline } from '../documents/reminders';
+import {
+  isRenewalQuestion,
+  mayAnswer,
+  mayChangeDoc,
+  offeredBeside,
+  useRenewalActions,
+  useRenewalContext,
+} from '../documents/renewal-under-way';
 import { Trash2 } from 'lucide-react-native';
 import { useCapture } from '../state/capture';
 import { emit, on } from '../state/events';
@@ -39,6 +56,13 @@ type Tab = 'now' | 'coming';
  * says what the vault made of it: it stops a due date's snooze at the
  * date. Below, how many documents need details, where the vault counts.
  * The screen's name is the header's; it is not said again here.
+ *
+ * Renewal under way (app 0.28.0, the vault's 0.9.0-dev.105): beside a
+ * reminder that a paper expires, for whoever may change it; marked, the
+ * reminder leaves the list. On the day the new one is expected, its
+ * question ("Has the new passport arrived?") is answered with Add the new
+ * one, Still waiting or Not needed any more, in place of Done, Later and
+ * Delete — Add the new one only, for whoever may not change it.
  */
 export default function AttentionScreen() {
   const styles = useStyles(makeStyles);
@@ -64,6 +88,13 @@ export default function AttentionScreen() {
   // Viewers see reminders; putting them off or marking them done is not theirs.
   const canManage = who ? can(who.role, 'reminder.manage') : false;
   const counts = caps?.features.document_table === true;
+  // Whose each reminder's document is, and what it is: what a renewal offers depends on it.
+  const renewalDocs = useRenewalContext(due === null ? null : [...due, ...upcoming]);
+  const renewal = useRenewalActions({
+    // Said here; the lists look again as the document changed (`documentChanged`).
+    onSaid: (text) => setProblem({ tone: 'ok', text }),
+    onProblem: (text) => setProblem({ tone: 'warn', text }),
+  });
 
   const load = useCallback(async () => {
     try {
@@ -161,6 +192,14 @@ export default function AttentionScreen() {
   const row = (r: ReminderView, isDue: boolean, i: number) => {
     const title = r.document_title ?? t('document.untitled');
     const headline = reminderHeadline(r);
+    // A renewal under way (0.28.0): the expected day's question, and Renewal under way beside an expiry.
+    const question = isRenewalQuestion(caps, r);
+    const doc = renewalDocs.docs.get(r.document_id);
+    const changesIt = !!doc && mayChangeDoc(who, doc);
+    const kind = doc ? renewalDocs.types.find((x) => x.key === doc.type_key) : undefined;
+    const offerRenewal = !question && !offline && offeredBeside(r, doc, kind, changesIt);
+    // Its question's answers: by the document, or — not loaded — by the role, as the web decides it.
+    const answers = question && mayAnswer(who, doc);
     return (
       <View key={r.id}>
         {i > 0 ? <View style={styles.sep} /> : null}
@@ -190,13 +229,51 @@ export default function AttentionScreen() {
                 </Text>
               ) : null}
               {/* One the person set themselves: its note, as they wrote it. */}
-              {r.kind === 'manual' && r.note && !isReview(r) ? (
+              {r.kind === 'manual' && r.note && !isReview(r) && !question ? (
                 <Text variant="secondary" tone="soft" testID={`note-${r.id}`}>
                   {r.note}
                 </Text>
               ) : null}
             </Pressable>
-            {(isDue && canRenew(r)) || canManage ? (
+            {question ? (
+              <View style={styles.actions}>
+                {/* Add the new one: its new version, scanned; for whoever may not add one here, its page. */}
+                <Button
+                  size="small"
+                  label={RENEWAL_ADD_NEW_LABEL}
+                  accessibilityLabel={t('renewing.addNewFor', { title })}
+                  onPress={() =>
+                    canRenew(r)
+                      ? void scanNew(r)
+                      : router.push({ pathname: '/document/[id]', params: { id: r.document_id } })
+                  }
+                  testID={`renewal-add-${r.id}`}
+                />
+                {answers ? (
+                  <Button
+                    size="small"
+                    kind="quiet"
+                    label={RENEWAL_STILL_WAITING_LABEL}
+                    accessibilityLabel={t('renewing.stillWaitingFor', { title })}
+                    busy={renewal.isWaiting(r.document_id)}
+                    disabled={offline}
+                    onPress={() => renewal.stillWaiting(r.document_id, title)}
+                    testID={`renewal-wait-${r.id}`}
+                  />
+                ) : null}
+                {answers && caps?.features.no_longer_needed === true ? (
+                  <Button
+                    size="small"
+                    kind="quiet"
+                    label={t('renewing.notNeeded')}
+                    accessibilityLabel={t('renewing.notNeededFor', { title })}
+                    disabled={offline}
+                    onPress={() => renewal.notNeeded(r.document_id, title)}
+                    testID={`renewal-unneeded-${r.id}`}
+                  />
+                ) : null}
+              </View>
+            ) : (isDue && canRenew(r)) || canManage || offerRenewal ? (
               <View style={styles.actions}>
                 {isDue && canRenew(r) ? (
                   <Button
@@ -241,6 +318,16 @@ export default function AttentionScreen() {
                     disabled={offline}
                     onPress={() => setLater(r)}
                     testID={`later-${r.id}`}
+                  />
+                ) : null}
+                {offerRenewal ? (
+                  <Button
+                    size="small"
+                    kind="quiet"
+                    label={RENEWAL_UNDER_WAY_LABEL}
+                    accessibilityLabel={t('renewing.markFor', { title })}
+                    onPress={() => renewal.mark(r.document_id, title)}
+                    testID={`renewal-mark-${r.id}`}
                   />
                 ) : null}
               </View>
@@ -337,6 +424,7 @@ export default function AttentionScreen() {
           </View>
         ) : null}
       </ScrollView>
+      {renewal.sheets}
       <ConfirmSheet
         visible={removing !== null}
         testID="remove-question"

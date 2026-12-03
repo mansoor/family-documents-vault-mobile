@@ -21,7 +21,7 @@ import { CabinetBrowse } from '../../cabinet/browse';
 import { cabinetGate } from '../../cabinet/model';
 import { useDownload } from '../../documents/download';
 import { countOn, listQuery, NO_FILTERS, searchQuery, type Filters, type Sort } from '../../documents/filter-model';
-import { FilterPanel, STATUSES } from '../../documents/filter-panel';
+import { FilterPanel, statusesFor } from '../../documents/filter-panel';
 import { DocumentRow, rowPlace } from '../../documents/row';
 import { useCaregiving } from '../../caregivers/caregiving';
 import { readPrefs, writePrefs } from '../../platform/prefs';
@@ -210,7 +210,7 @@ function DocumentsList(props: { switcher: ReactNode; searchFirst: boolean }) {
   // the person's own filters, and the same ask a second time would change nothing.
   const router = useRouter();
   useEffect(() => {
-    if (asked && (STATUSES as string[]).includes(asked)) {
+    if (asked && (statusesFor(true) as string[]).includes(asked)) {
       // Set when Home asks for it, each time it does.
       // eslint-disable-next-line react-hooks/set-state-in-effect
       setFilters({ ...NO_FILTERS, statuses: [asked as StatusValue] });
@@ -934,6 +934,7 @@ function DocumentsList(props: { switcher: ReactNode; searchFirst: boolean }) {
         nobody={false}
         household={caps?.features.household_owner === true}
         sensitive={sensitiveOn}
+        renewing={caps?.features.renewal_under_way === true}
         today={localToday(zone)}
         count={countFor}
       />

@@ -6,11 +6,13 @@ import { REVIEW_NOTE, type ReminderView } from '@fdv/shared';
  * vault that does not say (older than 0.5.15, or a reminder somebody set
  * themselves), when it falls due: "In 12 days · 2 Oct", "Due today". Never
  * "Overdue by 3 days" above a bill whose due date is still ahead. A yearly
- * review says so first.
+ * review says so first; the expected day of a renewal under way, its question.
  */
-export function reminderHeadline(r: Pick<ReminderView, 'about' | 'label' | 'review'>): string {
+export function reminderHeadline(r: Pick<ReminderView, 'about' | 'label' | 'review' | 'renewal' | 'note'>): string {
   // A yearly review (H3) says it is one, as every reminder list and digest says it: "Yearly review · Due today".
   if (r.review === true) return `${REVIEW_NOTE} · ${r.label}`;
+  // A renewal under way's question (0.9.0-dev.105) asks itself: "Has the new passport arrived?".
+  if (r.renewal === true && r.note) return r.note;
   return r.about ?? r.label;
 }
 

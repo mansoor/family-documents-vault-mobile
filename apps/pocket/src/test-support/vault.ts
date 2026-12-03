@@ -2,7 +2,11 @@ import type { FetchLike } from '@fdv/client';
 import { createFakeVault } from '@fdv/client/testing';
 import {
   PASSWORD_RULES_CODE,
+  localToday,
   passwordLacks,
+  renewalExpectedDefault,
+  renewalExpectedProblem,
+  renewalStillWaiting,
   passwordRefusalWords,
   type Capabilities,
   type CollectionSharePreview,
@@ -245,6 +249,13 @@ export interface Library {
    * the vault does.
    */
   zipSensitive: Set<string>;
+  /**
+   * Renewal under way (0.9.0-dev.105) on a document the library keeps: each
+   * POST and DELETE /documents/{id}/renewal-under-way, in order, and its
+   * status before, put back when it is stopped.
+   */
+  underWay: { id: string; method: string; body: Record<string, unknown> }[];
+  statusBefore: Map<string, DocumentView['status']>;
 }
 
 const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x02, 0xff, 0xd9]);
@@ -337,6 +348,8 @@ export function testVault(origins: string[] = ['https://vault.test']): TestVault
       shareChanges: [],
       changeStepUp: false,
       zipSensitive: new Set(),
+      underWay: [],
+      statusBefore: new Map(),
     },
     fetch: async (url, init) => {
       t.calls.push(`${init.method} ${url}`);
@@ -814,6 +827,48 @@ async function library(t: TestVault, path: string, init: Parameters<FetchLike>[1
         : { ...doc, no_longer_needed: null, status: { value: 'valid', label: '' } }
     ) as DocumentView;
     lib.documents.set(doc.id, { ...next, etag: nextEtag() });
+    return json(lib.documents.get(doc.id));
+  }
+  // Renewal under way, a new day, Still waiting and Stop (0.9.0-dev.105), on a document the library keeps.
+  m = /^\/api\/v1\/documents\/([^/]+)\/renewal-under-way$/.exec(q);
+  if (m?.[1] && lib.documents.has(m[1]) && (init.method === 'POST' || init.method === 'DELETE')) {
+    const doc = lib.documents.get(m[1]) as DocumentView;
+    lib.underWay.push({ id: doc.id, method: init.method, body });
+    if (init.method === 'DELETE') {
+      if (doc.renewal_under_way) {
+        lib.documents.set(doc.id, {
+          ...doc,
+          renewal_under_way: null,
+          status: lib.statusBefore.get(doc.id) ?? doc.status,
+          etag: nextEtag(),
+        });
+      }
+      return json(lib.documents.get(doc.id));
+    }
+    const today = localToday(t.vault.state.timezone);
+    const was = doc.renewal_under_way?.expected_on ?? null;
+    if (body.still_waiting === true && was === null) {
+      return failure(409, 'renewal_not_under_way', 'This paper’s renewal is not under way. Mark it first.');
+    }
+    const expected =
+      body.still_waiting === true && was !== null
+        ? renewalStillWaiting(was, today)
+        : typeof body.expected_on === 'string'
+          ? body.expected_on
+          : renewalExpectedDefault(today);
+    const problem = renewalExpectedProblem(expected, today);
+    if (problem) return failure(422, 'validation_failed', problem);
+    if (!doc.renewal_under_way) lib.statusBefore.set(doc.id, doc.status);
+    lib.documents.set(doc.id, {
+      ...doc,
+      renewal_under_way: {
+        expected_on: expected,
+        at: doc.renewal_under_way?.at ?? new Date().toISOString(),
+        by_name: doc.renewal_under_way?.by_name ?? 'Fake Owner',
+      },
+      status: { value: 'renewing', label: 'Renewing' },
+      etag: nextEtag(),
+    });
     return json(lib.documents.get(doc.id));
   }
   // Who can see it (P8), as the vault of 0.9.0 answers it.

@@ -1,6 +1,8 @@
 import { ApiRequestError, isSessionOver } from '@fdv/client';
 import {
   can,
+  RENEWAL_STILL_WAITING_LABEL,
+  RENEWAL_UNDER_WAY_LABEL,
   type Capabilities,
   type DocumentView,
   type IdentityAudienceView,
@@ -18,6 +20,14 @@ import { AccessNotice, myAccess, type MyAccess } from '../../access/access';
 import { QueueRow, withoutWords } from '../../capture/queue-row';
 import { useBeginCapture } from '../../capture/add-button';
 import { offersNewScan } from '../../documents/reminders';
+import {
+  isRenewalQuestion,
+  mayAnswer,
+  mayChangeDoc,
+  offeredBeside,
+  useRenewalActions,
+  useRenewalContext,
+} from '../../documents/renewal-under-way';
 import { wordsFor } from '../../errors/words';
 import { OnThisPhone } from '../../essentials/ui';
 import { waitingInInbox } from '../../queue/inbox';
@@ -30,7 +40,7 @@ import { useVault } from '../../state/vault';
 import { Button, Notice, Text } from '../../ui';
 import { DocumentRow, rowPlace } from '../../documents/row';
 import { countAlert, reminderAlert, type HomeAlert } from '../../home/alerts';
-import { AlertCards } from '../../home/alert-cards';
+import { AlertCards, type AlertAction } from '../../home/alert-cards';
 import { GrownUpCards } from '../../home/grown-up';
 import { readRecentTab, RecentTabs, writeRecentTab, type RecentTab } from '../../home/recent';
 import { useCaregiving } from '../../caregivers/caregiving';
@@ -317,6 +327,18 @@ export default function Home() {
   }, [loadInbox]);
 
   const [renewProblem, setRenewProblem] = useState<string | null>(null);
+  // A renewal under way (app 0.28.0), from an alert: what was done, or what went wrong, said above them.
+  const [renewalSaid, setRenewalSaid] = useState<{ tone: 'ok' | 'warn'; text: string } | null>(null);
+  const renewal = useRenewalActions({
+    onSaid: (text) => setRenewalSaid({ tone: 'ok', text }),
+    onProblem: (text) => setRenewalSaid({ tone: 'warn', text }),
+  });
+  // Said for a while, then gone, as nothing else on Home stays to be dismissed; a refresh clears it at once.
+  useEffect(() => {
+    if (!renewalSaid) return;
+    const timer = setTimeout(() => setRenewalSaid(null), RENEWAL_SAID_MS);
+    return () => clearTimeout(timer);
+  }, [renewalSaid]);
   const renew = async (documentId: string) => {
     setRenewProblem(null);
     const outcome = await capture.renew(documentId);
@@ -345,6 +367,7 @@ export default function Home() {
   const refresh = async () => {
     setRefreshing(true);
     setAskAgain((n) => n + 1);
+    setRenewalSaid(null);
     // The Essentials kept on the phone are brought up to date too.
     await Promise.all([load(), loadInbox(), loadOpened(), essentials.sync()]);
     setRefreshing(false);
@@ -363,6 +386,50 @@ export default function Home() {
   const canRenew = (alert: HomeAlert) => {
     const r = alert.reminder;
     return !!r && canRenewAt(r, due.indexOf(r), due);
+  };
+  // A renewal under way (app 0.28.0), as on Needs attention: Renewal under way beside an expiry, and
+  // the expected day's question's Still waiting and Not needed any more, for whoever may change it.
+  const renewalDocs = useRenewalContext(data ? due : null);
+  const renewalMore = (r: ReminderView): AlertAction[] => {
+    if (offline) return [];
+    const doc = renewalDocs.docs.get(r.document_id);
+    const changesIt = !!doc && mayChangeDoc(who, doc);
+    const title = r.document_title ?? t('home.untitled');
+    if (isRenewalQuestion(caps, r)) {
+      // By the document, or — not loaded — by the role, as the web decides it.
+      return mayAnswer(who, doc)
+        ? [
+            {
+              label: RENEWAL_STILL_WAITING_LABEL,
+              accessibilityLabel: t('renewing.stillWaitingFor', { title }),
+              onPress: () => renewal.stillWaiting(r.document_id, title),
+              testID: `home-renewal-wait-${r.id}`,
+              busy: renewal.isWaiting(r.document_id),
+            },
+            ...(caps?.features.no_longer_needed === true
+              ? [
+                  {
+                    label: t('renewing.notNeeded'),
+                    accessibilityLabel: t('renewing.notNeededFor', { title }),
+                    onPress: () => renewal.notNeeded(r.document_id, title),
+                    testID: `home-renewal-unneeded-${r.id}`,
+                  },
+                ]
+              : []),
+          ]
+        : [];
+    }
+    const kind = doc ? renewalDocs.types.find((x) => x.key === doc.type_key) : undefined;
+    return offeredBeside(r, doc, kind, changesIt)
+      ? [
+          {
+            label: RENEWAL_UNDER_WAY_LABEL,
+            accessibilityLabel: t('renewing.markFor', { title }),
+            onPress: () => renewal.mark(r.document_id, title),
+            testID: `home-renewal-mark-${r.id}`,
+          },
+        ]
+      : [];
   };
 
   return (
@@ -460,6 +527,11 @@ export default function Home() {
             {data?.resetNotice ? <ResetNoticeCard notice={data.resetNotice} onSeen={() => void load()} /> : null}
             {data?.widening ? <WideningNotice pending={data.widening} memberId={who?.member_id ?? null} /> : null}
             {data?.access ? <AccessNotice access={data.access} /> : null}
+            {renewalSaid ? (
+              <Notice tone={renewalSaid.tone} testID="home-renewal-said">
+                {renewalSaid.text}
+              </Notice>
+            ) : null}
             {vault && who ? (
               <AlertCards
                 alerts={alerts}
@@ -467,8 +539,10 @@ export default function Home() {
                 canRenew={canRenew}
                 onRenew={(id) => void renew(id)}
                 inboxOrigin={vault.origin}
+                more={renewalMore}
               />
             ) : null}
+            {renewal.sheets}
             {/* Turning 18 (H1b): the person's one question, and the owners' cards. */}
             <GrownUpCards again={askAgain} />
             <OnThisPhone />
@@ -560,6 +634,9 @@ export default function Home() {
 const RECENT_SHOWN = 5;
 /** Home in view again this soon after Opened was asked (its arrival): not asked twice. */
 const OPENED_JUST_ASKED_MS = 1500;
+
+/** How long Home says what a renewal under way's action did (app 0.28.0). */
+export const RENEWAL_SAID_MS = 8_000;
 
 /**
  * The day a moment fell on, on the family's calendar (P5), in words: "3 Oct

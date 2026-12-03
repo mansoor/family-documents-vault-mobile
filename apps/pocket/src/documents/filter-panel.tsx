@@ -29,6 +29,13 @@ import { NO_FILTERS, QUICK, quickRange, toggle, type DateWhich, type Filters } f
 // In date (`active`: an expiry, still to come) and Nothing to renew
 // (`valid`: complete, with no expiry), as the vault and the web say them.
 export const STATUSES: StatusValue[] = ['expired', 'expiring_soon', 'needs_info', 'active', 'valid', 'no_longer_needed'];
+
+/**
+ * With Renewing (app 0.28.0), where the vault has it (`renewal_under_way`): after what needs doing,
+ * before what is in date, as the web lists it.
+ */
+export const statusesFor = (renewing: boolean): StatusValue[] =>
+  renewing ? [...STATUSES.slice(0, 3), 'renewing', ...STATUSES.slice(3)] : STATUSES;
 const VISIBILITIES: Visibility[] = ['household', 'adults', 'private'];
 const WHICH: DateWhich[] = ['added', 'issued', 'expires'];
 /** How many people before "Show all". */
@@ -73,6 +80,8 @@ export function FilterPanel(props: {
   household?: boolean;
   /** Sensitive or not may be asked for (`sensitive_documents`, 0.9.0-dev.34). */
   sensitive?: boolean;
+  /** Renewing may be asked for (`renewal_under_way`, 0.9.0-dev.105). */
+  renewing?: boolean;
   today: string;
   /** How many the filters would give; null when the vault cannot say. */
   count: (f: Filters) => Promise<number | null>;
@@ -300,7 +309,7 @@ export function FilterPanel(props: {
 
         <Section title={t('filters.status')} chosen={draft.statuses.length}>
           <View style={styles.chips}>
-            {STATUSES.map((s) => (
+            {statusesFor(props.renewing === true).map((s) => (
               <Chip
                 key={s}
                 label={t(`documents.status_${s}`)}

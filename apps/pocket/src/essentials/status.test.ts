@@ -153,3 +153,30 @@ describe('a document no longer needed (a vault of 0.9.0)', () => {
     expect(statusToday(again, kept, day(now + 30 * DAY))?.value).toBe('expired');
   });
 });
+
+describe('a document whose renewal is under way (a vault of 0.9.0-dev.105)', () => {
+  it('reads Renewing on the phone as in the vault, whatever its expiry; stopped, its expiry speaks again', async () => {
+    const vault = createFakeVault();
+    vault.state.setupRequired = false;
+    vault.state.email = 'owner@example.test';
+    vault.state.password = 'correct horse battery staple';
+    const { api, token } = await ownerApi(vault);
+    const now = Date.now();
+    const old = await api.createDocument(token, {
+      owner_member_id: 'fake-member',
+      is_essential: true,
+      title: 'Passport',
+      type_key: 'passport',
+      identifier: '123456789',
+      expires: on(day(now + 10 * DAY)),
+    });
+    const marked = await api.markRenewalUnderWay(token, old.id);
+    expect(marked.status).toEqual({ value: 'renewing', label: 'Renewing' });
+    const kept = (await api.documentTypes(token)).items.map(keptType);
+    for (const later of [0, 5, 30]) {
+      expect([later, statusToday(marked, kept, day(now + later * DAY))]).toEqual([later, marked.status]);
+    }
+    const stopped = await api.stopRenewal(token, old.id);
+    expect(statusToday(stopped, kept, day(now + 30 * DAY))?.value).toBe('expired');
+  });
+});
