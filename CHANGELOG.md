@@ -6,6 +6,17 @@ app's own, tagged `vX.Y.Z` in this repository.
 
 ## [Unreleased]
 
+## [0.30.0] — One icon on a cabinet
+
+Still pinned to the vault's **v0.9.0-dev.106**; works with dev.107, which
+made the same change on the web.
+
+### Changed
+- **A cabinet, drawer or folder that stands for a category shows that
+  category's icon in its tinted square**, in place of the cabinet, drawer or
+  folder icon, instead of showing both. One for a person, a year or anything
+  else keeps its usual icon, and so does a category this app does not know.
+
 ## [0.29.0] — Categories in sight
 
 Re-pinned to the vault's **v0.9.0-dev.106**, which puts each document's

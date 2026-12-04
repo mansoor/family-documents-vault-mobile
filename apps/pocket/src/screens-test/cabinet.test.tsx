@@ -693,6 +693,11 @@ describe('browsing a cabinet arranged by levels (dev.90)', () => {
     expect(screen.getByTestId('cabinet-c-fin')).toHaveTextContent('Financial2 folders');
     expect(screen.getByTestId('cabinet-c-tax')).toHaveTextContent('Tax2 drawers · Own arrangement');
     expect(screen.getByTestId('cabinet-c-loft')).toHaveTextContent('Loft2 drawers · Arranged by hand');
+    // A category's cabinet wears its icon in place of the cabinet's: one icon, not two.
+    expect(within(screen.getByTestId('cabinet-c-fin')).getByTestId('cabinet-c-fin-icon-landmark')).toBeTruthy();
+    expect(within(screen.getByTestId('cabinet-c-tax')).getByTestId('cabinet-c-tax-icon-receipt')).toBeTruthy();
+    // One arranged by hand stands for no category: the cabinet's own.
+    expect(screen.getByTestId('cabinet-c-loft-icon-level')).toBeTruthy();
     // Still arranged on the web, never here.
     expect(screen.getByTestId('cabinet-arrange')).toBeTruthy();
     expect(audit()).toEqual([]);

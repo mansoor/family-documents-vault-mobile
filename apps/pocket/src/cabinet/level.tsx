@@ -37,7 +37,7 @@ export function CabinetLevel(props: { level: 'cabinet' | 'drawer' }) {
   const [refreshing, setRefreshing] = useState(false);
   const found = read?.arranged ? findNode(read.arranged.cabinets, id) : null;
   const here = found?.kind === props.level ? found : null;
-  // How the layout is arranged: a cabinet, drawer or folder of the Topic level has its category's icon (app 0.29.0).
+  // How the layout is arranged: a Topic-level cabinet, drawer or folder wears its category's icon.
   const by = read?.arranged?.by ?? null;
 
   /** A folder, as a row with its count, opening it. */
