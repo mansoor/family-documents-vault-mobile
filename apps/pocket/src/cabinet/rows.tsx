@@ -1,10 +1,10 @@
-import { radii } from '@fdv/shared';
+import { categoryIcon, radii } from '@fdv/shared';
 import type { LucideIcon } from 'lucide-react-native';
 import { ChevronRight } from 'lucide-react-native';
 import { Pressable, StyleSheet, View } from 'react-native';
 import type { RowPlace } from '../documents/row';
 import { Text } from '../ui';
-import { CategoryIcon } from '../ui/category-icon';
+import { CategoryIcon, categoryIconOf } from '../ui/category-icon';
 import { ROW } from '../ui/scale';
 import { sp } from '../ui/space';
 import { useColours, useStyles, type Palette } from '../ui/theme';
@@ -21,7 +21,7 @@ export function NodeRow(props: {
   /** What a screen reader says for its name, where the name shown is not the words for it. */
   spoken?: string;
   line?: string | null;
-  /** The category it stands for, where it is the Topic level (app 0.29.0): its icon before its name. */
+  /** The category it stands for, where it is the Topic level: its icon in place of the level's. */
   category?: string | null;
   place: RowPlace;
   onPress: () => void;
@@ -37,15 +37,16 @@ export function NodeRow(props: {
       onPress={props.onPress}
       style={({ pressed }) => [styles.row, styles[props.place], pressed ? styles.pressed : null]}
     >
-      <View style={styles.icon}>
-        <Icon color={colours.accent} size={18} accessibilityElementsHidden importantForAccessibility="no" />
+      <View style={styles.icon} testID={`${props.testID}-icon-${categoryIcon(props.category) ?? 'level'}`}>
+        {/* A category's own icon stands in for the cabinet's, drawer's or folder's: one icon, not two. */}
+        {categoryIconOf(props.category) ? (
+          <CategoryIcon category={props.category} color={colours.accent} size={18} />
+        ) : (
+          <Icon color={colours.accent} size={18} accessibilityElementsHidden importantForAccessibility="no" />
+        )}
       </View>
       <View style={styles.words}>
-        {props.category ? (
-          <CategoryName category={props.category} name={props.name} />
-        ) : (
-          <Text weight="600">{props.name}</Text>
-        )}
+        <Text weight="600">{props.name}</Text>
         {props.line ? (
           <Text variant="secondary" tone="soft">
             {props.line}
