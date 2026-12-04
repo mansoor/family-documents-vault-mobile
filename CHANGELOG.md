@@ -8,8 +8,8 @@ app's own, tagged `vX.Y.Z` in this repository.
 
 ## [0.30.0] — One icon on a cabinet
 
-Still pinned to the vault's **v0.9.0-dev.106**; works with dev.107, which
-made the same change on the web.
+Re-pinned to the vault's **v0.9.0-dev.107**, which made the same change on
+the web and builds again with Alpine's newer ImageMagick.
 
 ### Changed
 - **A cabinet, drawer or folder that stands for a category shows that
